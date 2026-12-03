@@ -111,4 +111,34 @@ class EngineTest {
         repeat(600) { e.update(1 / 30f); e.demoBot() }
         assertTrue(e.run!!.units.isNotEmpty())
     }
+
+    @Test fun elEscuderoVaAdelanteDeLosEspadachines() {
+        val e = armyReady(5) // un espadachín por carril
+        e.run!!.prep = 999f; e.run!!.waveT = 999f
+        repeat(5) { e.buy("escudero"); e.wait(4.1f) } // un escudero por carril, llegan después
+        e.wait(8f)
+        fun check(momento: String) {
+            var pares = 0
+            for (esc in e.troops().filter { it.type == "escudero" }) for (u in e.troops().filter { it.type == "espadachin" && it.lane == esc.lane }) {
+                pares++; assertTrue("$momento: espadachín ${u.id} delante del escudero", u.x < esc.x)
+            }
+            assertTrue(pares > 0)
+        }
+        check("defendiendo")
+        e.setOrder(Order.ADVANCE); e.wait(3f)
+        check("avanzando")
+    }
+
+    @Test fun despuesDePelearVuelvenASusFilas() {
+        val e = armyReady(10) // dos por carril
+        e.run!!.prep = 999f; e.run!!.waveT = 999f
+        val front = e.troops().maxOf { it.x }
+        for (u in e.troops()) u.x = front + 20 // como si todos hubieran perseguido al mismo enemigo
+        e.wait(6f)
+        for (l in 0 until 5) {
+            val xs = e.troops().filter { it.lane == l }.map { it.x }.sorted()
+            for (i in 1 until xs.size) assertTrue("carril $l amontonado: $xs", xs[i] - xs[i - 1] > 20)
+        }
+        assertTrue(e.troops().all { it.face == 1 })
+    }
 }
