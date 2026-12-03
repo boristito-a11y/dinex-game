@@ -4,12 +4,14 @@ import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.dinex.batalla.data.SaveRepository
+import com.dinex.batalla.game.Cfg
 import com.dinex.batalla.game.Engine
-import com.dinex.batalla.game.Mode
+import com.dinex.batalla.game.LEVELS
 import com.dinex.batalla.game.Order
 import com.dinex.batalla.game.Phase
 import com.dinex.batalla.game.SaveData
 import com.dinex.batalla.game.TROOPS
+import com.dinex.batalla.game.TUTORIAL
 import com.dinex.batalla.game.World
 import com.dinex.batalla.render.Backdrop
 import com.dinex.batalla.render.Camera
@@ -24,12 +26,11 @@ import kotlinx.coroutines.launch
 import kotlin.math.ceil
 import kotlin.math.sin
 
-enum class Screen { INTRO, MENU, CAMPAIGN, LEVEL, ARMORY, CODEX, TUTORIAL, CURSE, BATTLE, PAUSE, DAILY_LOSE, DAILY_WIN, LEVEL_WIN, LEVEL_LOSE }
+enum class Screen { INTRO, MENU, CAMPAIGN, LEVEL, ARMORY, CODEX, TUTORIAL, BATTLE, PAUSE, LEVEL_WIN, LEVEL_LOSE }
 
 /** Copia inmutable del progreso para que las pantallas se redibujen cuando cambia. */
 data class SaveView(
-    val gems: Int = 0, val camp: Int = 1, val stars: Set<Int> = emptySet(), val arm: Map<String, Int> = emptyMap(),
-    val triesLeft: Int = 3, val won: Boolean = false, val threat: Int = 0, val best: Int = 0,
+    val gems: Int = 0, val camp: Int = 1, val stars: Set<Int> = emptySet(), val arm: Map<String, Int> = emptyMap(), val plus: Int = 0,
 )
 
 data class UiState(
@@ -46,7 +47,7 @@ data class TroopButton(val id: String, val name: String, val cost: Int, val affo
 /** Datos de la barra de batalla. Se emite solo cuando algo cambia (StateFlow compara por igualdad). */
 data class Hud(
     val title: String, val baseFrac: Float, val towerFrac: Float, val coins: Int, val prep: Int, val strikeFrac: Float,
-    val order: Order, val troops: List<TroopButton>, val speed: Int,
+    val order: Order, val troops: List<TroopButton>, val speed: Int, val boss: Boolean,
 )
 
 data class Banner(val text: String, val id: Long)
@@ -86,8 +87,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    private fun view(s: SaveData = engine.save) =
-        SaveView(s.gems, s.camp, s.stars.toSet(), s.arm.toMap(), s.triesLeft, s.won, s.threat, s.best)
+    private fun view(s: SaveData = engine.save) = SaveView(s.gems, s.camp, s.stars.toSet(), s.arm.toMap(), s.plus)
 
     private fun persist() {
         val s = engine.save
@@ -103,8 +103,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         if (!_ui.value.loaded) return
         clock += dt
         val r = engine.run
-        val screen = _ui.value.screen
-        if (r != null && r.phase == Phase.BATTLE && screen != Screen.PAUSE) {
+        if (r != null && r.phase == Phase.BATTLE && _ui.value.screen != Screen.PAUSE) {
             repeat(if (r.demo) 1 else speed) { engine.update(dt) }
             engine.demoBot()
         }
@@ -118,10 +117,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         val r = engine.run ?: return
         if (r.demo) return
         val want = when (r.phase) {
-            Phase.CURSE -> Screen.CURSE
             Phase.BATTLE -> if (_ui.value.screen == Screen.PAUSE) Screen.PAUSE else Screen.BATTLE
-            Phase.LOSE -> Screen.DAILY_LOSE
-            Phase.VICTORY -> Screen.DAILY_WIN
             Phase.LEVEL_WIN -> Screen.LEVEL_WIN
             Phase.LEVEL_LOSE -> Screen.LEVEL_LOSE
         }
@@ -134,16 +130,15 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
     private fun buildHud(): Hud? {
         val r = engine.run ?: return null
         if (r.demo) return null
-        val title = if (r.mode == Mode.CAMPAIGN) "Nivel ${r.level}: ${com.dinex.batalla.game.LEVELS[r.level - 1].name}"
-            else "Reto diario: ronda ${r.round.toInt()} de 10" + if (r.test) " (prueba)" else ""
         return Hud(
-            title, (r.baseHp / r.baseMax).coerceIn(0f, 1f), if (r.towerMax > 0) (r.towerHp / r.towerMax).coerceIn(0f, 1f) else 1f,
-            r.coins.toInt(), ceil(r.prep).toInt(), 1 - r.strikeT / r.mods.strikeCd, r.order,
+            "Nivel ${r.level}: ${LEVELS[r.level - 1].name}", (r.baseHp / r.baseMax).coerceIn(0f, 1f),
+            if (r.towerMax > 0) (r.towerHp / r.towerMax).coerceIn(0f, 1f) else 1f,
+            r.coins.toInt(), ceil(r.prep).toInt(), 1 - r.strikeT / Cfg.strikeCd, r.order,
             r.troops.map { id ->
                 val c = engine.cost(id)
                 TroopButton(id, TROOPS.getValue(id).name, c, r.coins >= c, ((r.cds[id] ?: 0f) / TROOPS.getValue(id).cdSpawn).let { (it * 10).toInt() / 10f })
             },
-            speed,
+            speed, r.boss?.dead == false,
         )
     }
 
@@ -151,12 +146,12 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
     private fun ensureDemo() { if (engine.run?.demo != true) engine.startDemo() }
     fun introDone() { ensureDemo(); go(Screen.MENU) }
     fun menu() { ensureDemo(); _ui.update { it.copy(screen = Screen.MENU, save = view()) } }
-    fun campaign() { ensureDemo(); go(Screen.CAMPAIGN) }
+    fun campaign() { ensureDemo(); _ui.update { it.copy(screen = Screen.CAMPAIGN, save = view()) } }
     fun armory() { ensureDemo(); go(Screen.ARMORY) }
     fun codex() { ensureDemo(); go(Screen.CODEX) }
-    fun tutorial() { ensureDemo(); _ui.update { it.copy(screen = Screen.TUTORIAL, tutorialStep = 0, tutorialThen = null) } }
     fun openLevel(level: Int) { if (level <= engine.save.camp) _ui.update { it.copy(screen = Screen.LEVEL, level = level) } }
 
+    /** El tutorial de Michi sale solo la primera vez que se juega. */
     fun playLevel(level: Int) {
         if (level > engine.save.camp) return
         if (!engine.save.tutorial) {
@@ -169,16 +164,14 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
 
     fun tutorialNext(skip: Boolean = false) {
         val s = _ui.value
-        val next = if (skip) com.dinex.batalla.game.TUTORIAL.size else s.tutorialStep + 1
+        val next = if (skip) TUTORIAL.size else s.tutorialStep + 1
         when {
-            next < com.dinex.batalla.game.TUTORIAL.size -> _ui.update { it.copy(tutorialStep = next) }
+            next < TUTORIAL.size -> _ui.update { it.copy(tutorialStep = next) }
             s.tutorialThen != null -> { engine.startLevel(s.tutorialThen); cam.x = 0f; go(Screen.BATTLE) }
             else -> menu()
         }
     }
 
-    fun playDaily() { if (engine.save.triesLeft <= 0) return; engine.newDaily(); go(Screen.CURSE) }
-    fun pickCurse(i: Int) { engine.pickCurse(i) }
     fun upgrade(id: String) { if (engine.upgrade(id)) _ui.update { it.copy(save = view()) } }
 
     // ---------- batalla ----------
@@ -188,7 +181,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
     fun toggleSpeed() { speed = if (speed == 1) 2 else 1 }
     fun pause() { if (_ui.value.screen == Screen.BATTLE) go(Screen.PAUSE) }
     fun resume() { if (_ui.value.screen == Screen.PAUSE) go(Screen.BATTLE) }
-    fun quit() { engine.clear(); menu() }
+    fun quit() { engine.clear(); campaign() }
 
     /** Toque en el campo: en el minimapa mueve la cámara; en el resto lanza la Lluvia de monedas. */
     fun tap(px: Float, py: Float, density: Float) {
@@ -212,11 +205,9 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
             Screen.BATTLE -> pause()
             Screen.PAUSE -> resume()
             Screen.LEVEL -> campaign()
-            Screen.CURSE, Screen.DAILY_LOSE, Screen.DAILY_WIN, Screen.LEVEL_WIN, Screen.LEVEL_LOSE -> quit()
+            Screen.LEVEL_WIN, Screen.LEVEL_LOSE -> quit()
             else -> menu()
         }
         return true
     }
-
-
 }
