@@ -13,8 +13,8 @@ import kotlin.math.roundToInt
 import kotlin.math.sign
 import kotlin.random.Random
 
-enum class Mode { DAILY, CAMPAIGN, DEMO }
-enum class Phase { CURSE, BATTLE, LOSE, VICTORY, LEVEL_WIN, LEVEL_LOSE }
+enum class Mode { CAMPAIGN, DEMO }
+enum class Phase { BATTLE, LEVEL_WIN, LEVEL_LOSE }
 enum class Order { DEFEND, ADVANCE, RETREAT }
 enum class MinerState { TO_MINE, GATHER, TO_BASE }
 enum class FxKind { TEXT, RAIN, ARROW, BOLT, CORPSE, LOOT, SPARK, CHIP, HEAL, QUAKE, PLUS }
@@ -55,11 +55,10 @@ class Fx(val kind: FxKind, var x: Float, var y: Float, val max: Float, val x2: F
     var life = max
 }
 
-/** Estado de una partida: una ronda del Reto diario o un nivel de la campaña. */
-class Run(val mode: Mode, var round: Float, val test: Boolean, seed: Long) {
+/** Estado de una partida: un nivel de la campaña (o la batalla de fondo del menú). */
+class Run(val mode: Mode, var round: Float, seed: Long) {
     val rng = Random(seed)
-    var phase = Phase.CURSE
-    val picks = mutableListOf<String>()
+    var phase = Phase.BATTLE
     var baseMax = 500f
     var baseHp = 500f
     val units = mutableListOf<Fighter>()
@@ -67,18 +66,12 @@ class Run(val mode: Mode, var round: Float, val test: Boolean, seed: Long) {
     val q = mutableListOf<Pair<Float, () -> Unit>>()
     var bm = 1f
     var lm = 1f
-    var gemsRun = 0
-    val mods = Mods()
     var level = 0
     var roster: List<String> = emptyList()
     var bossType: String? = null
-    var choices: List<Curse> = emptyList()
-    var tip = ""
-    var curseW = 1
     var t = 0f
     var coins = 0f
     var order = Order.DEFEND
-    var anchor = 0f
     var towerMax = 0f
     var towerHp = 0f
     var prep = 0f
@@ -98,7 +91,7 @@ class Run(val mode: Mode, var round: Float, val test: Boolean, seed: Long) {
     var troops: List<String> = emptyList()
     var gemsWon = 0
     var newTroop: String? = null
-    var prize = false
+    var plus = false
     val demo get() = mode == Mode.DEMO
 }
 
@@ -117,27 +110,16 @@ class Engine(val save: SaveData) {
     // ---------- reglas de escala ----------
     private fun late() = max(0f, g.round - 5)
     fun roundMult() = 1 + Cfg.roundStep * (g.round - 1) + Cfg.lateStep * late()
-    private fun threatMult() = 1 + Cfg.threatStep * (if (g.test || g.mode != Mode.DAILY) 0 else save.threat)
     private fun armLv(t: String) = if (g.mode == Mode.CAMPAIGN) save.armLevel(t) else 0
-    fun cost(t: String) = (TROOPS.getValue(t).cost * g.mods.cost).roundToInt()
+    fun cost(t: String) = TROOPS.getValue(t).cost
     private fun banner(text: String) { if (!g.demo) onBanner(text) }
     private fun persist() = onSave()
 
     // ---------- inicio de partidas ----------
-    /** Reto diario: 10 rondas, una dificultad antes de cada una. */
-    fun newDaily(startRound: Int = 1, test: Boolean = false) {
-        val seed = save.day.filter { it.isDigit() }.ifEmpty { "0" }.toLong() * 10 + save.used
-        if (!test) { save.used++; persist() }
-        val r = Run(Mode.DAILY, startRound.toFloat(), test, seed)
-        run = r
-        if (test) repeat(startRound - 1) { val c = CURSES[r.rng.nextInt(CURSES.size)]; c.apply(r.mods, r); r.picks += c.id }
-        rollChoices()
-    }
-
     /** Campaña: un nivel = una batalla. */
     fun startLevel(level: Int) {
         val lv = LEVELS[level - 1]
-        val r = Run(Mode.CAMPAIGN, lv.p, false, level * 7919L)
+        val r = Run(Mode.CAMPAIGN, lv.p, level * 7919L)
         r.level = level; r.roster = lv.roster; r.bossType = lv.boss; r.bm = lv.bm; r.lm = lv.m
         r.baseMax = 500f + 100 * save.armLevel(CASTILLO); r.baseHp = r.baseMax
         run = r
@@ -146,7 +128,7 @@ class Engine(val save: SaveData) {
 
     /** Batalla de fondo del menú: dos ejércitos peleando solos. */
     fun startDemo() {
-        run = Run(Mode.DEMO, 3f, true, System.nanoTime())
+        run = Run(Mode.DEMO, 3f, System.nanoTime())
         startRound()
         repeat(2) { spawnTroop(MINERO) }
         g.prep = 0f; g.waveT = 1.5f; g.coins = 320f; g.towerMax = 1500f; g.towerHp = 1500f; g.baseMax = 1500f; g.baseHp = 1500f
@@ -154,33 +136,19 @@ class Engine(val save: SaveData) {
 
     fun clear() { run = null }
 
-    private fun rollChoices() {
-        val pool = CURSES.toMutableList()
-        g.choices = List(3) { pool.removeAt(g.rng.nextInt(pool.size)) }
-        g.tip = TIPS[g.rng.nextInt(TIPS.size)]
-        g.phase = Phase.CURSE
-    }
-
-    fun pickCurse(i: Int) {
-        val c = g.choices.getOrNull(i) ?: return
-        c.apply(g.mods, g); g.picks += c.id; g.curseW = c.w
-        startRound()
-    }
-
     private fun startRound() {
         val r = g.round
         g.units.clear(); g.fx.clear(); g.q.clear()
-        g.t = 0f; g.coins = Cfg.startCoins; g.order = Order.DEFEND; g.anchor = BASE_X + 310
-        g.towerMax = ((Cfg.tower + Cfg.towerPer * r) * threatMult() * g.mods.tower).roundToInt().toFloat(); g.towerHp = g.towerMax
+        g.t = 0f; g.coins = Cfg.startCoins; g.order = Order.DEFEND
+        g.towerMax = (Cfg.tower + Cfg.towerPer * r).roundToInt().toFloat(); g.towerHp = g.towerMax
         g.prep = Cfg.prep; g.waveT = Cfg.prep; g.waveN = 0; g.towerCd = 1f; g.strikeT = 0f; g.freezeT = 0f; g.cds.clear()
         g.boss = null; g.bossSpawned = false; g.baseFlash = 0f; g.towerFlash = 0f
-        g.isBoss = if (g.mode == Mode.DAILY) (r == 5f || r == 10f) else g.bossType != null
+        g.isBoss = g.bossType != null
         g.bossT = 0f; g.botT = 0f
-        g.troops = TROOP_ORDER.filter { g.mode != Mode.CAMPAIGN || TROOPS.getValue(it).unlock <= g.level }
+        g.troops = TROOP_ORDER.filter { g.demo || TROOPS.getValue(it).unlock <= g.level }
         spawnTroop(MINERO)
         g.phase = Phase.BATTLE
-        banner((if (g.mode == Mode.CAMPAIGN) "Nivel ${g.level}: ${LEVELS[g.level - 1].name}" else "Ronda ${r.toInt()}") +
-            ". Tienes ${Cfg.prep.toInt()} s para prepararte.")
+        if (!g.demo) banner("Nivel ${g.level}: ${LEVELS[g.level - 1].name}. Tienes ${Cfg.prep.toInt()} s para prepararte.")
     }
 
     fun skipPrep() { val r = run ?: return; if (r.phase == Phase.BATTLE && r.prep > 0) { r.prep = 0f; r.waveT = 0f } }
@@ -190,7 +158,7 @@ class Engine(val save: SaveData) {
         val d = defOf(type)
         var hp = d.hp; var dmg = d.dmg
         if (player) { val k = 1 + .12f * armLv(type); hp *= k; dmg *= k }
-        else { val k = Cfg.edge * threatMult() * (if (d.boss) g.bm else roundMult()) * g.lm; hp *= k * g.mods.ehp; dmg *= k * g.mods.edmg }
+        else { val k = Cfg.edge * (if (d.boss) g.bm else roundMult()) * g.lm; hp *= k; dmg *= k }
         val u = Fighter(++uid, player, type, d, x, lane, hp, dmg)
         u.cd = g.rng.nextFloat() * .4f; u.wph = g.rng.nextFloat() * 6
         g.units += u
@@ -203,9 +171,8 @@ class Engine(val save: SaveData) {
             var ms = 0; while (ms in used) ms++
             return mk(true, type, BASE_X + 30, 2).also { it.ms = ms % World.SPOTS.size }
         }
-        val cls = TROOPS.getValue(type).cls
         val cnt = IntArray(LANES)
-        for (u in g.units) if (u.player && !u.dead && u.type != MINERO && u.d.cls == cls) cnt[u.lane]++
+        for (u in g.units) if (u.player && !u.dead && u.type != MINERO) cnt[u.lane]++
         var lane = 2; var best = 99
         for (l in intArrayOf(2, 1, 3, 0, 4)) if (cnt[l] < best) { best = cnt[l]; lane = l }
         return mk(true, type, BASE_X + 34, lane)
@@ -230,7 +197,7 @@ class Engine(val save: SaveData) {
         val r = run ?: return false
         if (r.phase != Phase.BATTLE || r.demo) return false
         if (r.strikeT > 0) { fxText(x, y.coerceIn(World.GY0, World.GY1) - 34, "Recargando", 0xFFC9D3CC); return false }
-        r.strikeT = r.mods.strikeCd
+        r.strikeT = Cfg.strikeCd
         later(.22f) { for (e in r.units.toList()) if (!e.player && !e.dead && abs(e.x - x) < 52 + e.d.r) hit(null, e, 28f) }
         r.fx += Fx(FxKind.RAIN, x, (World.GY0 + World.GY1) / 2, .6f)
         return true
@@ -241,9 +208,7 @@ class Engine(val save: SaveData) {
     // ---------- oleadas ----------
     private fun roster(r: Float): List<String> {
         if (g.mode == Mode.CAMPAIGN) return g.roster
-        val a = mutableListOf("hormiga")
-        if (r >= 2) a += "suscripcion"; if (r >= 3) a += "antojo"; if (r >= 4) a += "oferta"; if (r >= 6) a += "cuota"
-        return a
+        return listOf("hormiga", "suscripcion", "antojo", "oferta")
     }
 
     private fun spawnEnemy(type: String, x: Float? = null, lane: Int? = null): Fighter {
@@ -269,13 +234,13 @@ class Engine(val save: SaveData) {
             val type = ro[g.rng.nextInt(ro.size)]; val c = ENEMIES.getValue(type).pts
             if (c > pts) { spawnEnemy("hormiga"); pts -= 1 } else { spawnEnemy(type); pts -= c }
         }
-        repeat(g.mods.plague) { spawnEnemy("hormiga") }
         g.waveN++
         g.waveT = max(Cfg.waveIntMin, Cfg.waveInt - r * Cfg.waveIntStep)
     }
 
     // ---------- combate en carriles ----------
     private fun gapOf(a: Fighter, b: Fighter) = a.d.r + b.d.r + 4
+    private val DEFEND_X = BASE_X + 310
 
     private fun fxText(x: Float, y: Float, text: String, color: Long) { g.fx += Fx(FxKind.TEXT, x, y, .9f, text = text, color = color) }
 
@@ -336,41 +301,23 @@ class Engine(val save: SaveData) {
         g.towerHp -= dmg; g.towerFlash = .12f
     }
 
-    private class Formation(val lanes: List<MutableList<Fighter>>, val slow: Float)
-
-    /** Formación: en cada carril, de adelante hacia atrás por tipo de tropa. */
-    private fun formation(p: List<Fighter>): Formation {
+    /** Formación: en cada carril, los que llegaron primero van adelante; los nuevos se suman atrás. */
+    private fun formation(p: List<Fighter>) {
         val lanes = List(LANES) { mutableListOf<Fighter>() }
-        var slow = 999f
         for (u in p) if (u.type != MINERO && !u.dead) lanes[u.lane] += u
         for (a in lanes) {
-            a.sortWith(compareBy({ it.d.cls }, { it.id }))
+            a.sortBy { it.id }
             var off = 0f
-            for (i in a.indices) {
-                val u = a[i]
-                if (i > 0) off += gapOf(a[i - 1], u) + (if (u.d.cls >= 2 && a[i - 1].d.cls < 2) 12 else 0)
-                u.slotOff = off; u.ord = i
-                if (u.d.speed < slow) slow = u.d.speed
-            }
+            for (i in a.indices) { if (i > 0) off += gapOf(a[i - 1], a[i]); a[i].slotOff = off }
         }
-        return Formation(lanes, if (slow == 999f) 66f else slow)
     }
 
-    private fun moveP(u: Fighter, tx: Float, sp: Float, dt: Float, f: Formation?) {
+    /** Camina hacia tx mirando hacia donde va: adelante al avanzar, atrás al replegarse. */
+    private fun moveP(u: Fighter, tx: Float, sp: Float, dt: Float) {
         val dx = tx - u.x
         if (abs(dx) < .5f) return
-        if (dx > 0) u.face = 1 else if (g.order == Order.RETREAT) u.face = -1
-        var nx = u.x + sign(dx) * min(abs(dx), sp * dt)
-        if (dx > 0 && f != null) {
-            val a = f.lanes[u.lane]
-            for (i in 0 until min(u.ord, a.size)) {
-                val v = a[i]; if (v.dead) continue
-                val lim = v.x - gapOf(u, v)
-                if (nx > lim) nx = max(min(u.x, lim), min(nx, lim))
-            }
-            if (nx < u.x - sp * dt) nx = u.x - sp * dt
-        }
-        if (abs(nx - u.x) > .05f) { u.moving = true; u.x = nx }
+        u.face = if (dx > 0) 1 else -1
+        u.x += sign(dx) * min(abs(dx), sp * dt); u.moving = true
     }
 
     private fun moveE(u: Fighter, tx: Float, sp: Float, dt: Float, e: List<Fighter>) {
@@ -419,7 +366,7 @@ class Engine(val save: SaveData) {
             MinerState.TO_BASE -> {
                 val dx = hx - u.x
                 if (abs(dx) < 1) {
-                    val c = (Cfg.pigCoins * g.mods.income * (1 + .1f * armLv(MINERO))).roundToInt()
+                    val c = (Cfg.pigCoins * (1 + .1f * armLv(MINERO))).roundToInt()
                     g.coins += c; u.carry = false; u.st = MinerState.TO_MINE; fxText(u.x, u.y - 40, "+$c", 0xFFFFD75A)
                 } else { u.face = if (dx > 0) 1 else -1; u.x += sign(dx) * min(abs(dx), u.d.speed * .9f * dt); u.moving = true }
             }
@@ -448,11 +395,17 @@ class Engine(val save: SaveData) {
         }
     }
 
-    private fun updP(u: Fighter, dt: Float, p: List<Fighter>, e: List<Fighter>, f: Formation) {
+    private fun updP(u: Fighter, dt: Float, p: List<Fighter>, e: List<Fighter>) {
         val d = u.d; val order = g.order
         if (u.type == MINERO) return updMiner(u, dt)
-        if (order != Order.RETREAT) u.face = 1
-        val slotX = max(BASE_X + 26, g.anchor - u.slotOff)
+        u.face = 1 // quieto, mira al enemigo
+        val rng = d.range
+        // a dónde va cada uno según la orden
+        val goal = when (order) {
+            Order.ADVANCE -> TOWER_X - 34 - (if (d.ranged || d.healer) rng * .85f else rng - 4)
+            Order.DEFEND -> max(BASE_X + 26, DEFEND_X - u.slotOff)
+            Order.RETREAT -> max(BASE_X + 26, BASE_X + 120 - u.slotOff * .6f)
+        }
         if (order == Order.RETREAT && u.x < BASE_X + 180) u.hp = min(u.max, u.hp + 7 * dt)
         if (d.healer) {
             if (u.cd <= 0) {
@@ -463,26 +416,25 @@ class Engine(val save: SaveData) {
                 }
                 if (any) { swing(u, null, .5f); g.fx += Fx(FxKind.HEAL, u.x, u.y, .45f, r = d.range) }
             }
-            moveP(u, slotX, d.speed, dt, f); return
-        }
-        val rng = d.range
-        val aggro = if (d.ranged || order == Order.RETREAT) rng else 150f
-        val t = near1(u.x, u.lane, e, aggro) { !(order == Order.DEFEND && !d.ranged && it.x > BASE_X + 480) }
-        if (t != null) {
-            if (abs(t.x - u.x) - t.d.r <= rng) {
-                u.face = if (t.x >= u.x) 1 else -1
-                if (u.cd <= 0) {
-                    u.cd = d.atk; val dmg = u.dmg
-                    if (d.ranged) shoot(u, t.x, t.y - 16) { hit(u, t, dmg) } else melee(u, t, e)
-                } else if (d.ranged && u.atkT <= 0 && slotX > u.x) moveP(u, slotX, d.speed, dt, f)
-            } else if (!d.ranged && order != Order.RETREAT) {
-                u.face = if (t.x >= u.x) 1 else -1
-                moveP(u, t.x - sign(t.x - u.x) * (t.d.r + rng - 3), d.speed, dt, f)
-            } else moveP(u, slotX, d.speed, dt, f)
+            // al avanzar acompaña al grueso del ejército, un poco atrás
+            val army = p.filter { it !== u && it.type != MINERO && !it.d.healer }
+            val tx = if (order == Order.ADVANCE && army.isNotEmpty()) min(goal, army.sumOf { it.x.toDouble() }.toFloat() / army.size - 30) else goal
+            if (order != Order.DEFEND || u.x < tx || u.x > DEFEND_X + 40) moveP(u, tx, d.speed, dt)
             return
         }
+        // al replegarse solo pelea con quien ya lo alcanzó; si no, todos buscan pelea, no solo la primera fila
+        val aggro = if (d.ranged || order == Order.RETREAT) rng else 160f
+        val t = near1(u.x, u.lane, e, aggro) { !(order == Order.DEFEND && !d.ranged && it.x > DEFEND_X + 170) }
+        if (t != null && abs(t.x - u.x) - t.d.r <= rng) {
+            u.face = if (t.x >= u.x) 1 else -1 // se voltea si el enemigo está detrás
+            if (u.cd <= 0) {
+                u.cd = d.atk; val dmg = u.dmg
+                if (d.ranged) shoot(u, t.x, t.y - 16) { hit(u, t, dmg) } else melee(u, t, e)
+            }
+            return
+        }
+        if (t != null && !d.ranged && order != Order.RETREAT) { moveP(u, t.x - sign(t.x - u.x) * (t.d.r + rng - 3), d.speed, dt); return }
         if (order == Order.ADVANCE && TOWER_X - 34 - u.x <= rng) {
-            u.face = 1
             if (u.cd <= 0) {
                 u.cd = d.atk; val dmg = u.dmg
                 if (d.ranged) shoot(u, TOWER_X - 20, GROUND - 70) { hitTower(dmg) }
@@ -490,7 +442,9 @@ class Engine(val save: SaveData) {
             }
             return
         }
-        moveP(u, slotX, d.speed, dt, f)
+        // en defensa nadie retrocede para dejar pasar a los nuevos: solo vuelve si persiguió muy lejos
+        if (order == Order.DEFEND && u.x > goal && u.x <= DEFEND_X + 40) return
+        moveP(u, if (order == Order.DEFEND && u.x > goal) DEFEND_X else goal, d.speed, dt)
     }
 
     private fun updE(u: Fighter, dt: Float, p: List<Fighter>, e: List<Fighter>) {
@@ -500,7 +454,7 @@ class Engine(val save: SaveData) {
             if (u.down <= 0) { u.down = 0f; u.revived = true; u.hp = u.max * .6f; fxText(u.x, u.y - 44, "Se levantó", 0xFFC9B8FF) }
             return
         }
-        var dmg = u.dmg; var sp = d.speed * g.mods.espd
+        var dmg = u.dmg; var sp = d.speed
         if (d.grows) dmg *= 1 + min(1.5f, u.age * .03f)
         if (u.type == "impulso") {
             u.chT -= dt
@@ -543,7 +497,7 @@ class Engine(val save: SaveData) {
         if (r.phase != Phase.BATTLE) return
         r.t += dt
         if (r.prep > 0) r.prep = max(0f, r.prep - dt)
-        if (r.freezeT > 0) r.freezeT -= dt else r.coins += Cfg.passive * r.mods.income * dt
+        if (r.freezeT > 0) r.freezeT -= dt else r.coins += Cfg.passive * dt
         for (k in r.cds.keys) r.cds[k] = max(0f, r.cds.getValue(k) - dt)
         r.strikeT = max(0f, r.strikeT - dt)
         r.baseFlash = max(0f, r.baseFlash - dt); r.towerFlash = max(0f, r.towerFlash - dt)
@@ -552,29 +506,21 @@ class Engine(val save: SaveData) {
         if (r.isBoss && !r.bossSpawned && r.prep <= 0) {
             r.bossT += dt
             if (r.bossT > Cfg.bossDelay) {
-                val bt = if (r.mode == Mode.CAMPAIGN) r.bossType!! else if (r.round == 10f) "finmes" else "impulso"
+                val bt = r.bossType!!
                 r.bossSpawned = true; r.boss = spawnEnemy(bt, TOWER_X - 46, 2); banner("¡Llegó ${ENEMIES.getValue(bt).name}!")
             }
         }
         val due = r.q.filter { it.first <= r.t }
         r.q.removeAll(due); due.forEach { it.second() }
         val p = r.units.filter { it.player && !it.dead }; val e = r.units.filter { !it.player && !it.dead }
-        val f = formation(p)
-        var goal = when (r.order) { Order.ADVANCE -> TOWER_X - 48; Order.DEFEND -> BASE_X + 310; Order.RETREAT -> BASE_X + 120 }
-        if (r.order == Order.ADVANCE) {
-            var fe = 1e9f
-            for (o in e) if (o.down <= 0 && o.x > r.anchor - 30 && o.x < fe) fe = o.x
-            goal = max(r.anchor, min(goal, fe - 28))
-        }
-        val va = (if (r.order == Order.RETREAT) 150f else f.slow) * dt
-        r.anchor += (goal - r.anchor).coerceIn(-va * 1.7f, va)
+        formation(p)
         // la Torre también dispara: a la tropa más cercana
         r.towerCd -= dt
         if (r.towerCd <= 0) {
             val t = near1(TOWER_X, 0, p, Cfg.towerRange)
             if (t != null) {
                 r.towerCd = Cfg.towerAtk
-                val dm = Cfg.towerDmg * roundMult() * threatMult(); val fl = .14f + abs(TOWER_X - t.x) / 900
+                val dm = Cfg.towerDmg * roundMult(); val fl = .14f + abs(TOWER_X - t.x) / 900
                 r.fx += Fx(FxKind.BOLT, TOWER_X - 30, GROUND - 128, fl, t.x, t.y - 16)
                 later(fl) { hit(null, t, dm) }
             } else r.towerCd = .2f
@@ -582,26 +528,18 @@ class Engine(val save: SaveData) {
         for (u in r.units.toList()) {
             if (u.dead) continue
             u.age += dt; u.cd -= dt; u.flash = max(0f, u.flash - dt); u.atkT = max(0f, u.atkT - dt); u.moving = false
-            if (u.player) updP(u, dt, p, e, f) else updE(u, dt, p, e)
+            if (u.player) updP(u, dt, p, e) else updE(u, dt, p, e)
             if (u.moving) u.wph += dt * (4 + u.d.speed * .08f)
             if (u.type != MINERO) u.y += (laneY(u.lane) - u.y).coerceIn(-46 * dt, 46 * dt)
         }
         r.units.removeAll { it.dead }
         r.fx.forEach { it.life -= dt }; r.fx.removeAll { it.life <= 0 }
         if (r.demo) { if (r.towerHp <= 0 || r.baseHp <= 0) startDemo(); return }
-        if (r.towerHp <= 0 && !(r.isBoss && !r.bossSpawned)) { if (r.mode == Mode.CAMPAIGN) winLevel() else winRound(); return }
+        if (r.towerHp <= 0 && !(r.isBoss && !r.bossSpawned)) { winLevel(); return }
         if (r.baseHp <= 0) {
             r.baseHp = 0f
-            if (r.mode == Mode.CAMPAIGN) r.phase = Phase.LEVEL_LOSE else { r.phase = Phase.LOSE; finishRun(false) }
+            r.phase = Phase.LEVEL_LOSE
         }
-    }
-
-    private fun winRound() {
-        if (!g.test) { val gm = 3 + 2 * g.curseW; g.gemsRun += gm; save.gems += gm; persist() }
-        if (g.round >= 10) { g.phase = Phase.VICTORY; finishRun(true); return }
-        g.baseHp = g.baseMax
-        g.round += 1
-        rollChoices()
     }
 
     private fun winLevel() {
@@ -609,15 +547,10 @@ class Engine(val save: SaveData) {
         g.gemsWon = if (first) 10 + 4 * l else 4
         save.gems += g.gemsWon; save.stars += l; save.camp = max(save.camp, l + 1); persist()
         g.newTroop = if (first) TROOP_ORDER.firstOrNull { TROOPS.getValue(it).unlock == l + 1 } else null
+        // premio de DINEX: vencer a un jefe por primera vez da un día de Dinex Plus
+        g.plus = first && g.bossType != null
+        if (g.plus) { save.plus++; persist() }
         g.phase = Phase.LEVEL_WIN
-    }
-
-    private fun finishRun(win: Boolean) {
-        g.prize = false
-        if (g.test) return
-        save.best = max(save.best, if (win) 10 else g.round.toInt() - 1)
-        if (win && !save.won) { save.won = true; save.threat++; g.prize = true }
-        persist()
     }
 
     /** Bot de la batalla del menú. */
