@@ -84,30 +84,6 @@ class Camera {
 }
 
 // ---------- capas de fondo (se dibujan una vez y se guardan como imagen) ----------
-private fun DrawScope.ridge(x0: Float, x1: Float, base: Float, step: Float, hmin: Float, hvar: Float, seed: Int, fill: Color, snow: Color? = null) {
-    val p = Path(); p.moveTo(x0, base + 40); p.lineTo(x0, base)
-    val peaks = mutableListOf<Triple<Float, Float, Float>>()
-    var i = 0; var x = x0
-    while (x <= x1 + step) {
-        val h = hmin + ((i * seed) % 9) / 8f * hvar; val px = x + step * (.35f + ((i * 5) % 4) * .08f)
-        peaks += Triple(px, base - h, h)
-        p.lineTo(px - step * .2f, base - h * .55f); p.lineTo(px, base - h); p.lineTo(px + step * .3f, base - h * .4f)
-        x += step; i++
-    }
-    p.lineTo(x1 + step, base + 40); p.close(); drawPath(p, fill)
-    if (snow != null) for ((px, py, h) in peaks) drawPath(poly(px, py, px - step * .09f, py + h * .22f, px - step * .03f, py + h * .16f, px + step * .03f, py + h * .25f, px + step * .11f, py + h * .17f), snow)
-}
-
-private fun DrawScope.pine(x: Float, y: Float, s: Float, col: Color) {
-    drawRect(hex(0xFF3B2A20), Offset(x - 1.5f * s, y - 8 * s), Size(3 * s, 8 * s))
-    for (i in 0 until 3) drawPath(poly(x, y - 38 * s + i * 9 * s, x + (7 + i * 3) * s, y - 16 * s + i * 6 * s, x - (7 + i * 3) * s, y - 16 * s + i * 6 * s), col)
-}
-
-private fun DrawScope.deadTree(x: Float, y: Float, s: Float) = line(Path().apply {
-    moveTo(x, y); lineTo(x + s, y - 28 * s); moveTo(x, y - 14 * s); lineTo(x - 11 * s, y - 25 * s)
-    moveTo(x + s, y - 20 * s); lineTo(x + 10 * s, y - 33 * s); moveTo(x - 11 * s, y - 25 * s); lineTo(x - 10 * s, y - 34 * s)
-}, hex(0xFF241512), 3 * s)
-
 private fun DrawScope.mineRock(x: Float, y: Float) {
     drawPath(oval(x, y + 2, 30f, 6f), hex(0x47080E0B))
     shape(poly(x - 28, y + 2, x - 22, y - 14, x - 8, y - 22, x + 6, y - 17, x + 20, y - 20, x + 29, y - 6, x + 30, y + 2), vgrad(y - 22, y + 2, hex(0xFF8E978F), hex(0xFF565E58)), 1.6f)
@@ -174,13 +150,6 @@ class Backdrop {
 }
 
 // ---------- edificios ----------
-private fun DrawScope.flame(x: Float, y: Float, t: Float) {
-    val f = sin(t * .02f + x) * 1.2f
-    drawCircle(hex(0x59FFAA46), 7f, Offset(x, y - 4))
-    drawPath(Path().apply { moveTo(x - 3, y); quadraticTo(x - 4, y - 6, x + f, y - 11); quadraticTo(x + 4, y - 6, x + 3, y); close() }, hex(0xFFFF9A3A))
-    drawCircle(hex(0xFFFFE58A), 1.8f, Offset(x, y - 2))
-}
-
 private fun DrawScope.castle(flash: Boolean, shake: Float, level: Int) {
     val img = Sprites.castles[level.coerceIn(0, 2)]
     drawSprite(img, BASE_X - 4 + shake, GROUND + 6, 150f + level * 12, tint = if (flash) Color(0x66FF5A64) else null)
@@ -238,15 +207,6 @@ private fun DrawScope.fx(f: Fx, frozen: Boolean) {
         FxKind.HEAL -> line(oval(f.x, f.y, f.r * (.3f + q * .7f), f.r * .26f * (.3f + q * .7f)), Color(.39f, .85f, .59f, k * .8f), 2.2f)
         FxKind.QUAKE -> line(oval(f.x, f.y, 44 * (.3f + q * .7f), 14 * (.3f + q * .7f)), Color(.79f, .64f, .42f, k), 3f)
         FxKind.PLUS -> alpha(k) { val y = f.y - q * 14; drawRect(hex(0xFF63D896), Offset(f.x - 1.5f, y - 5), Size(3f, 10f)); drawRect(hex(0xFF63D896), Offset(f.x - 5, y - 1.5f), Size(10f, 3f)) }
-    }
-}
-
-private fun DrawScope.clouds(t: Float, cam: Camera) {
-    val span = cam.viewW + 500
-    for (i in 0 until 6) {
-        val x = ((i * 290 + t * .005f * (i + 2) - cam.x * .25f) % span + span) % span - 220; val y = 18f + (i % 4) * 16
-        val c = Color.White.copy(alpha = .55f)
-        drawPath(oval(x, y, 34f, 6f), c); drawPath(oval(x + 20, y - 4, 20f, 6f), c); drawPath(oval(x - 18, y - 3, 16f, 5f), c)
     }
 }
 

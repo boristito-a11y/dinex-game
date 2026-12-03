@@ -352,10 +352,10 @@ fun DrawScope.fighter(u: Fighter, frozen: Boolean) {
 }
 
 /** Retrato para botones, fichas y paneles. Dibuja dentro de un recuadro de w x h. */
-fun DrawScope.portrait(type: String, def: UnitDef) {
+fun DrawScope.portrait(type: String, def: UnitDef, tint: Color? = null) {
     Sprites.units[type]?.let { img ->
         val k = minOf(size.width / img.width, size.height / img.height)
-        drawSprite(img, size.width / 2, size.height, img.width * k, img.height * k); return
+        drawSprite(img, size.width / 2, size.height, img.width * k, img.height * k, tint); return
     }
     val sp = SPECS[type]
     val k = size.height / (if (sp != null) max(40f, 36 * sp.s) else 26f) * .86f
