@@ -34,6 +34,7 @@ class MainActivity : ComponentActivity() {
         // Letra del juego para los textos dibujados en el campo.
         val base = ResourcesCompat.getFont(this, R.font.manrope)
         Text.typeface = if (base != null && Build.VERSION.SDK_INT >= 28) Typeface.create(base, 800, false) else Typeface.DEFAULT_BOLD
+        com.dinex.batalla.render.Sprites.load(resources)
         setContent { BatallaTheme { GameApp(vm, onExit = ::finish) } }
     }
 }
