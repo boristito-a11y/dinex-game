@@ -1,15 +1,20 @@
-# Salidas de compilación
-index.html
-apk/build/
+# Compilación
+build/
+.gradle/
+.kotlin/
 *.apk
+*.aab
 *.idsig
+prototipo-web/index.html
+captures/
+# Configuración local y llaves (no se suben)
+local.properties
+*.keystore
+*.jks
+.env
 # Sistema y editores
 .DS_Store
 Thumbs.db
-.vscode/
 .idea/
-# Llaves y configuración local
-*.keystore
-*.jks
-local.properties
-.env
+.vscode/
+*.iml
