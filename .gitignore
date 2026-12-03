@@ -1,0 +1,15 @@
+# Salidas de compilación
+index.html
+apk/build/
+*.apk
+*.idsig
+# Sistema y editores
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+# Llaves y configuración local
+*.keystore
+*.jks
+local.properties
+.env
