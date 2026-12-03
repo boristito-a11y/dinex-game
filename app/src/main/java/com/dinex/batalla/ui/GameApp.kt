@@ -35,6 +35,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
@@ -85,7 +86,7 @@ private fun SceneCanvas(vm: GameViewModel) {
     val frame by vm.frame.collectAsStateWithLifecycle()
     val density = LocalDensity.current.density
     Canvas(
-        Modifier.fillMaxSize()
+        Modifier.fillMaxSize().clipToBounds()
             .pointerInput(Unit) { detectTapGestures { vm.tap(it.x, it.y, density) } }
             .pointerInput(Unit) { detectHorizontalDragGestures { change, dx -> change.consume(); vm.drag(dx) } }
     ) { drawScene(vm.engine, vm.cam, vm.bg, frame * 16.6f, density) }
@@ -167,10 +168,10 @@ private fun Controls(vm: GameViewModel) {
 private fun TroopCard(t: TroopButton, modifier: Modifier, onClick: () -> Unit) {
     val shape = RoundedCornerShape(8.dp)
     Box(modifier.background(Brush.verticalGradient(listOf(Color(0xFF2A4136), Color(0xFF1A2C24))), shape).border(1.5.dp, if (t.affordable) Pal.GoldDark else Pal.Line, shape).clickable(onClick = onClick)) {
-        Column(Modifier.fillMaxSize().padding(top = 3.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Column(Modifier.fillMaxSize().padding(vertical = 3.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.SpaceBetween) {
             Text(t.name, style = MaterialTheme.typography.labelSmall, color = Pal.Text, maxLines = 1)
-            Portrait(t.id, Modifier.size(34.dp, 34.dp).then(if (t.affordable) Modifier else Modifier.background(Color.Transparent)))
-            Row(verticalAlignment = Alignment.CenterVertically) { CoinIcon(11.dp); HSpace(3.dp); Text("${t.cost}", style = MaterialTheme.typography.titleSmall, color = if (t.affordable) Pal.Gold else Pal.Mute) }
+            Portrait(t.id, Modifier.size(24.dp, 24.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) { CoinIcon(10.dp); HSpace(3.dp); Text("${t.cost}", style = MaterialTheme.typography.labelSmall, color = if (t.affordable) Pal.Gold else Pal.Mute) }
         }
         if (t.cooldown > 0) Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().fillMaxHeight(t.cooldown).background(Color(0x8C000000)))
         if (!t.affordable) Box(Modifier.matchParentSize().background(Color(0x66000000), shape))
