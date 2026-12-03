@@ -6,6 +6,9 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.foundation.Canvas
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.graphics.compositeOver
+import com.dinex.batalla.R
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -49,7 +52,7 @@ import com.dinex.batalla.game.Order
 import com.dinex.batalla.render.drawScene
 import kotlinx.coroutines.delay
 
-private val BATTLE_SCREENS = setOf(Screen.BATTLE, Screen.PAUSE, Screen.CURSE, Screen.DAILY_LOSE, Screen.DAILY_WIN, Screen.LEVEL_WIN, Screen.LEVEL_LOSE)
+private val BATTLE_SCREENS = setOf(Screen.BATTLE, Screen.PAUSE, Screen.LEVEL_WIN, Screen.LEVEL_LOSE)
 
 @Composable
 fun GameApp(vm: GameViewModel, onExit: () -> Unit) {
@@ -77,7 +80,7 @@ fun GameApp(vm: GameViewModel, onExit: () -> Unit) {
             if (inBattle) Controls(vm)
         }
         Screens(vm, ui)
-        BannerView(vm, Modifier.align(Alignment.TopCenter).padding(top = if (inBattle) 92.dp else 16.dp))
+        if (ui.screen == Screen.BATTLE) BannerView(vm, Modifier.align(Alignment.TopCenter).padding(top = 92.dp))
     }
 }
 
@@ -100,23 +103,23 @@ private fun TopBar(vm: GameViewModel) {
         Modifier.fillMaxWidth().height(40.dp).background(Brush.verticalGradient(listOf(Pal.Panel2, Pal.Panel))).padding(horizontal = 10.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        HpBar("Castillo", h.baseFrac, Pal.Green, Modifier.weight(1f), false)
-        Text(h.title, style = MaterialTheme.typography.titleSmall, color = Pal.Gold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.width(250.dp))
-        GameButton("x${h.speed}", vm::toggleSpeed, small = true)
-        GameButton("Pausa", vm::pause, small = true)
-        HpBar("Torre", h.towerFrac, Pal.Red, Modifier.weight(1f), true)
+        HpBar(R.drawable.emb_castillo, h.baseFrac, Pal.Green, Modifier.weight(1f), false)
+        Text(h.title, style = MaterialTheme.typography.titleSmall, color = Pal.Gold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.width(230.dp))
+        Icon(R.drawable.ic_x2, 34.dp, Modifier.alpha(if (h.speed == 2) 1f else .55f).clickable(onClick = vm::toggleSpeed))
+        Icon(R.drawable.ic_pausa, 34.dp, Modifier.clickable(onClick = vm::pause))
+        HpBar(if (h.boss) R.drawable.emb_jefe else R.drawable.emb_torre, h.towerFrac, if (h.boss) Color(0xFFA040E0) else Pal.Red, Modifier.weight(1f), true)
     }
 }
 
 @Composable
-private fun HpBar(label: String, frac: Float, color: Color, modifier: Modifier, reverse: Boolean) = Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+private fun HpBar(emblem: Int, frac: Float, color: Color, modifier: Modifier, reverse: Boolean) = Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
     val bar: @Composable () -> Unit = {
-        Box(Modifier.weight(1f).height(13.dp).background(Color(0xFF070D0A), RoundedCornerShape(3.dp)).border(1.5.dp, Color(0xFF3E5A4B), RoundedCornerShape(3.dp))) {
+        Box(Modifier.weight(1f).height(16.dp).background(Color(0xFF2A1A10), RoundedCornerShape(8.dp)).border(2.dp, Pal.Gold, RoundedCornerShape(8.dp)).padding(3.dp)) {
             Box(Modifier.fillMaxHeight().fillMaxWidth(frac).align(if (reverse) Alignment.CenterEnd else Alignment.CenterStart)
-                .background(Brush.verticalGradient(listOf(color.copy(alpha = .85f), color)), RoundedCornerShape(3.dp)))
+                .background(Brush.verticalGradient(listOf(Color.White.copy(alpha = .45f).compositeOver(color), color)), RoundedCornerShape(5.dp)))
         }
     }
-    val text: @Composable () -> Unit = { Text(label, style = MaterialTheme.typography.labelSmall, color = Pal.Mute) }
+    val text: @Composable () -> Unit = { Icon(emblem, 34.dp) }
     if (reverse) { bar(); text() } else { text(); bar() }
 }
 
@@ -135,7 +138,7 @@ private fun BoxScope.BattleOverlay(vm: GameViewModel) {
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         Text("Prepárate", style = MaterialTheme.typography.labelLarge, color = Pal.Text)
         Text("${h.prep}", style = MaterialTheme.typography.headlineSmall, color = Pal.Gold)
-        GameButton("Empezar ya", vm::skipPrep, gold = true, small = true)
+        GameButton("Empezar ya", vm::skipPrep, orange = true, small = true)
     }
 }
 
@@ -149,16 +152,19 @@ private fun Controls(vm: GameViewModel) {
     ) {
         Row(Modifier.fillMaxHeight().width(80.dp).background(Pal.Ink, RoundedCornerShape(8.dp)).border(1.5.dp, Pal.GoldDark, RoundedCornerShape(8.dp)),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
-            CoinIcon(18.dp); HSpace(5.dp); Text("${h?.coins ?: 0}", style = MaterialTheme.typography.headlineSmall, color = Pal.Gold)
+            CoinIcon(26.dp); HSpace(4.dp); Text("${h?.coins ?: 0}", style = MaterialTheme.typography.headlineSmall, color = Pal.Gold)
         }
         Row(Modifier.weight(1f).fillMaxHeight(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
             h?.troops?.forEach { t -> TroopCard(t, Modifier.weight(1f).fillMaxHeight()) { vm.buy(t.id) } }
         }
-        for ((o, label) in listOf(Order.DEFEND to "Defender", Order.ADVANCE to "Avanzar", Order.RETREAT to "Replegar")) {
+        for ((o, label, ic) in listOf(Triple(Order.DEFEND, "Defender", R.drawable.ic_defender), Triple(Order.ADVANCE, "Avanzar", R.drawable.ic_avanzar), Triple(Order.RETREAT, "Replegar", R.drawable.ic_replegar))) {
             val on = h?.order == o
             Box(Modifier.fillMaxHeight().width(70.dp).background(if (on) Brush.verticalGradient(listOf(Pal.GoldLight, Pal.Gold)) else Brush.verticalGradient(listOf(Color(0xFF2A4136), Color(0xFF1A2C24))), RoundedCornerShape(8.dp))
                 .border(1.5.dp, if (on) Color(0xFF3A2A00) else Pal.Line, RoundedCornerShape(8.dp)).clickable { vm.order(o) }, contentAlignment = Alignment.Center) {
-                Text(label, style = MaterialTheme.typography.labelSmall, color = if (on) Color(0xFF2A1B00) else Pal.Mute)
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Icon(ic, 30.dp)
+                    Text(label, style = MaterialTheme.typography.labelSmall, color = if (on) Color(0xFF2A1B00) else Pal.Mute)
+                }
             }
         }
     }
@@ -171,7 +177,7 @@ private fun TroopCard(t: TroopButton, modifier: Modifier, onClick: () -> Unit) {
         Column(Modifier.fillMaxSize().padding(vertical = 3.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.SpaceBetween) {
             Text(t.name, style = MaterialTheme.typography.labelSmall, color = Pal.Text, maxLines = 1)
             Portrait(t.id, Modifier.size(24.dp, 24.dp))
-            Row(verticalAlignment = Alignment.CenterVertically) { CoinIcon(10.dp); HSpace(3.dp); Text("${t.cost}", style = MaterialTheme.typography.labelSmall, color = if (t.affordable) Pal.Gold else Pal.Mute) }
+            Row(verticalAlignment = Alignment.CenterVertically) { CoinIcon(12.dp); HSpace(3.dp); Text("${t.cost}", style = MaterialTheme.typography.labelSmall, color = if (t.affordable) Pal.Gold else Pal.Mute) }
         }
         if (t.cooldown > 0) Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().fillMaxHeight(t.cooldown).background(Color(0x8C000000)))
         if (!t.affordable) Box(Modifier.matchParentSize().background(Color(0x66000000), shape))
@@ -186,8 +192,9 @@ private fun BannerView(vm: GameViewModel, modifier: Modifier) {
     AnimatedVisibility(shown != null, modifier, enter = fadeIn() + slideInVertically { -it }, exit = fadeOut()) {
         Row(Modifier.background(Color(0xE60B1410), RoundedCornerShape(8.dp)).border(1.5.dp, Pal.GoldDark, RoundedCornerShape(8.dp)).padding(end = 14.dp, top = 4.dp, bottom = 4.dp, start = 4.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Michi(Modifier.size(34.dp), pose = 3, waving = false)
-            Text(shown?.text ?: "", style = MaterialTheme.typography.labelLarge, color = Pal.Text)
+            val t = shown?.text ?: ""
+            Michi(Modifier.size(40.dp), pose = when { "vencido" in t -> 5; "Llegó" in t || "congel" in t || "Fase" in t -> 4; else -> 3 }, waving = false)
+            Text(t, style = MaterialTheme.typography.labelLarge, color = Pal.Text)
         }
     }
 }
