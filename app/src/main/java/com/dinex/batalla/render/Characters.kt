@@ -322,7 +322,7 @@ fun scaleOf(u: Fighter): Float {
 /** Personaje en su posición, con sombra, animación y barra de vida. frozen = ingresos congelados. */
 fun DrawScope.fighter(u: Fighter, frozen: Boolean) {
     val s = scaleOf(u); val sp = SPECS[u.type]; val r = u.d.r
-    val hgt = (if (sp != null) 31 * sp.s else r * 2.2f) * s
+    val hgt = (SPRITE_H[u.type] ?: if (sp != null) 31 * sp.s else r * 2.2f) * s
     val hop = if (u.hop > 0) sin(u.hop * PI_F * .5f) * 16 else 0f
     at(u.x, u.y) {
         drawPath(oval(0f, 1f, r * 1.15f * s, r * .34f * s), hex(0x4D080E0B))
@@ -338,7 +338,7 @@ fun DrawScope.fighter(u: Fighter, frozen: Boolean) {
                     val y = -12f - i * 12; val l = 10f + ((i * 7 + floor(u.age * 20).toInt()) % 3) * 6
                     drawLine(Color.White.copy(alpha = .75f), Offset(-26f, y), Offset(-26 - l, y), 2.2f, StrokeCap.Round)
                 }
-                if (u.type == "hormiga") ant(r, u.age, u.moving) else rig(sp!!, poseOf(u))
+                if (!spriteBody(u.type, poseOf(u), u.player)) { if (u.type == "hormiga") ant(r, u.age, u.moving) else rig(sp!!, poseOf(u)) }
                 Text.mirror = false
             }
         }
@@ -353,6 +353,10 @@ fun DrawScope.fighter(u: Fighter, frozen: Boolean) {
 
 /** Retrato para botones, fichas y paneles. Dibuja dentro de un recuadro de w x h. */
 fun DrawScope.portrait(type: String, def: UnitDef) {
+    Sprites.units[type]?.let { img ->
+        val k = minOf(size.width / img.width, size.height / img.height)
+        drawSprite(img, size.width / 2, size.height, img.width * k, img.height * k); return
+    }
     val sp = SPECS[type]
     val k = size.height / (if (sp != null) max(40f, 36 * sp.s) else 26f) * .86f
     at(size.width * .44f, size.height * .94f, k) {
