@@ -2,3 +2,6 @@
 *.html text eol=lf
 *.ttf binary
 *.png binary
+
+# El prototipo web es historia del proyecto: GitHub no lo cuenta en los lenguajes.
+prototipo-web/** linguist-vendored
