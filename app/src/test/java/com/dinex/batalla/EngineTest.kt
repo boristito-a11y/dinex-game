@@ -10,6 +10,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import kotlin.math.abs
 
 class EngineTest {
     /** Bot sencillo: Mineros primero, luego un ejército mixto, y avanza cuando es fuerte. */
@@ -164,5 +165,29 @@ class EngineTest {
         val cediendo = e.troops().filter { it.lane == esc.lane && it.type == "espadachin" && it.moving }
         assertTrue(cediendo.isNotEmpty())
         assertTrue(cediendo.all { it.face == -1 })
+    }
+
+    @Test fun elArqueroSiempreVaDetrasDeLosEspadachines() {
+        val e = Engine(SaveData(camp = 3)); e.startLevel(3)
+        e.run!!.coins = 5000f; e.run!!.prep = 999f; e.run!!.waveT = 999f
+        assertTrue(e.buy("arquero")); e.wait(2.6f) // el arquero llega primero
+        repeat(3) { assertTrue(e.buy("espadachin")); e.wait(2.3f) }
+        e.wait(8f)
+        val arqueros = e.troops().filter { it.type == "arquero" }
+        val espadas = e.troops().filter { it.type == "espadachin" }
+        assertTrue("arquero delante: ${arqueros.map { it.x }} vs ${espadas.map { it.x }}", arqueros.all { a -> espadas.all { it.x > a.x } })
+    }
+
+    @Test fun siMuereUnoDeAdelanteOtroOcupaSuLugar() {
+        val e = Engine(SaveData()); e.startLevel(1)
+        e.run!!.coins = 5000f; e.run!!.prep = 999f; e.run!!.waveT = 999f
+        repeat(7) { assertTrue(e.buy("espadachin")); e.wait(2.3f) } // 5 adelante y 2 en la segunda fila
+        e.wait(8f)
+        val frente = e.troops().maxOf { it.x }
+        e.troops().filter { it.x > frente - 1 && e.troops().count { o -> o.lane == it.lane } == 1 }.first().dead = true
+        e.wait(6f)
+        val porCarril = e.troops().groupBy { it.lane }
+        assertEquals(5, porCarril.size) // ningún carril quedó vacío
+        assertTrue(porCarril.values.all { l -> abs(l.maxOf { it.x } - frente) < 2 }) // y la primera fila está completa
     }
 }
