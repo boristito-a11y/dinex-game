@@ -23,8 +23,8 @@ object Cfg {
     var passive = 2f
     var pigCoins = 13f
     var prep = 25f
+    var strikeCd = 5f
     var bossDelay = 6f
-    var threatStep = .06f
 }
 
 /** Medidas del mundo en unidades del juego (la cámara las escala a la pantalla). */
@@ -119,56 +119,14 @@ val LEVELS = listOf(
 
 val ERAS = listOf("Valle del Primer Sueldo", "Mercado de las Tentaciones", "Pantano de las Cuotas", "Ciudadela del Fin de Mes")
 
-/** Enemigo que aparece por primera vez en cada ronda del Reto diario. */
-val DAILY_INTRO = mapOf(1 to "hormiga", 2 to "suscripcion", 3 to "antojo", 4 to "oferta", 5 to "impulso", 6 to "cuota", 10 to "finmes")
-
-class Mods {
-    var income = 1f
-    var cost = 1f
-    var strikeCd = 5f
-    var espd = 1f
-    var ehp = 1f
-    var edmg = 1f
-    var tower = 1f
-    var plague = 0
-}
-
-/** Dificultades del Reto diario: eliges una antes de cada ronda; w = cuánto pesa (más gemas). */
-class Curse(val id: String, val w: Int, val name: String, val desc: String, val apply: (Mods, Run) -> Unit)
-
-val CURSES = listOf(
-    Curse("prisa", 1, "Prisa", "Los gastos se mueven 8% más rápido.") { m, _ -> m.espd *= 1.08f },
-    Curse("coraza", 2, "Coraza", "Los gastos tienen 10% más vida.") { m, _ -> m.ehp *= 1.1f },
-    Curse("furia", 2, "Furia", "Los gastos hacen 10% más daño.") { m, _ -> m.edmg *= 1.1f },
-    Curse("torre", 1, "Torre reforzada", "La Torre del Derroche tiene 20% más vida.") { m, _ -> m.tower *= 1.2f },
-    Curse("sequia", 2, "Sequía", "Tu oro llega 10% más lento.") { m, _ -> m.income *= .9f },
-    Curse("inflacion", 2, "Inflación", "Tus tropas cuestan 8% más.") { m, _ -> m.cost *= 1.08f },
-    Curse("apagon", 1, "Apagón", "Tu Lluvia de monedas tarda 1,5 s más en recargar.") { m, _ -> m.strikeCd += 1.5f },
-    Curse("plaga", 1, "Plaga", "Cada oleada trae 1 hormiga extra.") { m, _ -> m.plague += 1 },
-    Curse("grietas", 3, "Grietas", "Tu Castillo pierde 60 de vida máxima.") { _, g ->
-        g.baseMax = maxOf(250f, g.baseMax - 60f); g.baseHp = minOf(g.baseHp, g.baseMax)
-    },
-)
-
-val TIPS = listOf(
-    "Anota tus gastos el mismo día. Lo que no se anota, se olvida.",
-    "Los gastos hormiga parecen chicos, pero juntos se comen el mes.",
-    "Antes de comprar por impulso, espera 24 horas.",
-    "Separa tu ahorro apenas te pagan, no con lo que sobre.",
-    "Revisa tus suscripciones cada mes y cancela las que no usas.",
-    "Un fondo de emergencia te salva de endeudarte.",
-    "Una meta con monto y fecha se cumple más que un \"algún día\".",
-)
-
 val TUTORIAL = listOf(
     "¡Hola! Soy Michi, el hermanito de Dinex. Tu Castillo Dorado está a la izquierda. La Torre del Derroche está al otro extremo del mapa.",
     "Desliza el dedo por el campo para mover la cámara, o toca el mapa pequeño de arriba para saltar a un punto.",
     "Antes de cada batalla tienes 25 segundos. Saca Mineros para juntar oro y arma tu ejército con los botones de abajo.",
-    "Tus tropas se forman solas en 5 carriles. Usa Defender, Avanzar o Replegar para mandarlas.",
+    "Tus tropas se forman en 5 carriles. Defender: esperan frente al castillo. Avanzar: todas atacan. Replegar: vuelven a casa.",
     "Toca el campo para lanzar una Lluvia de monedas. Derriba la Torre para ganar. ¡Vamos!",
 )
 
 const val ARM_MAX = 5
 const val CASTILLO = "castillo"
 fun armCost(lv: Int) = 15 + 15 * lv
-const val MAX_TRIES = 3
