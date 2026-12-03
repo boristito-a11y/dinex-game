@@ -141,4 +141,28 @@ class EngineTest {
         }
         assertTrue(e.troops().all { it.face == 1 })
     }
+
+    @Test fun alPasarDeAvanzarADefenderVuelvenMirandoAtras() {
+        val e = armyReady(5)
+        e.run!!.prep = 999f; e.run!!.waveT = 999f
+        e.setOrder(Order.ADVANCE); e.wait(4f)
+        e.setOrder(Order.DEFEND); e.wait(.5f)
+        val volviendo = e.troops().filter { it.moving }
+        assertTrue(volviendo.isNotEmpty())
+        assertTrue(volviendo.all { it.face == -1 })
+        e.wait(20f) // ya en su fila: miran otra vez al enemigo
+        assertTrue(e.troops().all { it.face == 1 })
+    }
+
+    @Test fun alLlegarUnEscuderoLosDeAtrasRetrocedenMirandoAtras() {
+        val e = armyReady(5)
+        e.run!!.prep = 999f; e.run!!.waveT = 999f
+        e.buy("escudero")
+        val esc = e.troops().first { it.type == "escudero" }
+        e.troops().first { it.type == "espadachin" }.lane = esc.lane // que el escudero llegue a un carril con espadachín
+        e.wait(.3f)
+        val cediendo = e.troops().filter { it.lane == esc.lane && it.type == "espadachin" && it.moving }
+        assertTrue(cediendo.isNotEmpty())
+        assertTrue(cediendo.all { it.face == -1 })
+    }
 }
