@@ -239,7 +239,7 @@ class Engine(val save: SaveData) {
     }
 
     // ---------- combate en carriles ----------
-    private fun gapOf(a: Fighter, b: Fighter) = a.d.r + b.d.r + 4
+    private fun gapOf(a: Fighter, b: Fighter) = a.d.r + b.d.r + 14
     private val DEFEND_X = BASE_X + 310
 
     private fun fxText(x: Float, y: Float, text: String, color: Long) { g.fx += Fx(FxKind.TEXT, x, y, .9f, text = text, color = color) }
@@ -301,12 +301,15 @@ class Engine(val save: SaveData) {
         g.towerHp -= dmg; g.towerFlash = .12f
     }
 
-    /** Formación: en cada carril, los que llegaron primero van adelante; los nuevos se suman atrás. */
+    /**
+     * Formación: en cada carril van adelante los que protegen (escudero, gigante), luego los de cuerpo a cuerpo,
+     * luego los arqueros y al final los sanadores. Dentro de cada rol, el que llegó primero va adelante.
+     */
     private fun formation(p: List<Fighter>) {
         val lanes = List(LANES) { mutableListOf<Fighter>() }
         for (u in p) if (u.type != MINERO && !u.dead) lanes[u.lane] += u
         for (a in lanes) {
-            a.sortBy { it.id }
+            a.sortWith(compareBy({ it.d.cls }, { it.id }))
             var off = 0f
             for (i in a.indices) { if (i > 0) off += gapOf(a[i - 1], a[i]); a[i].slotOff = off }
         }
@@ -419,7 +422,7 @@ class Engine(val save: SaveData) {
             // al avanzar acompaña al grueso del ejército, un poco atrás
             val army = p.filter { it !== u && it.type != MINERO && !it.d.healer }
             val tx = if (order == Order.ADVANCE && army.isNotEmpty()) min(goal, army.sumOf { it.x.toDouble() }.toFloat() / army.size - 30) else goal
-            if (order != Order.DEFEND || u.x < tx || u.x > DEFEND_X + 40) moveP(u, tx, d.speed, dt)
+            moveP(u, tx, d.speed, dt); if (order == Order.DEFEND) u.face = 1
             return
         }
         // al replegarse solo pelea con quien ya lo alcanzó; si no, todos buscan pelea, no solo la primera fila
@@ -442,9 +445,17 @@ class Engine(val save: SaveData) {
             }
             return
         }
-        // en defensa nadie retrocede para dejar pasar a los nuevos: solo vuelve si persiguió muy lejos
-        if (order == Order.DEFEND && u.x > goal && u.x <= DEFEND_X + 40) return
-        moveP(u, if (order == Order.DEFEND && u.x > goal) DEFEND_X else goal, d.speed, dt)
+        // sin enemigos cerca cada uno vuelve a su fila; en defensa retrocede mirando al enemigo
+        moveP(u, march(u, goal, p), d.speed, dt)
+        if (order == Order.DEFEND) u.face = 1
+    }
+
+    /** Al avanzar nadie pasa al que protege: cada fila marcha detrás del de rol más adelantado de su carril. */
+    private fun march(u: Fighter, goal: Float, p: List<Fighter>): Float {
+        if (g.order != Order.ADVANCE || u.d.cls == 0) return goal
+        val lead = p.filter { !it.dead && it.lane == u.lane && it.type != MINERO && it.d.cls < u.d.cls }.maxByOrNull { it.x } ?: return goal
+        if (lead.x > TOWER_X - 140) return goal // ya en la torre: todos atacan
+        return min(goal, lead.x - (u.slotOff - lead.slotOff).coerceAtLeast(gapOf(lead, u)))
     }
 
     private fun updE(u: Fighter, dt: Float, p: List<Fighter>, e: List<Fighter>) {
