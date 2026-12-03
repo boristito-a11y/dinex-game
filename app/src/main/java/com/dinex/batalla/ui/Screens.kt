@@ -159,14 +159,9 @@ private fun Menu(vm: GameViewModel, s: SaveView) {
                     PlusCard(s, vm::playDaily)
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    GameButton("Armería", vm::armory); GameButton("Bestiario", vm::codex); GameButton("Cómo se juega", vm::tutorial)
+                    GameButton("Armería", vm::armory); GameButton("Bestiario", vm::codex)
                 }
             }
-        }
-        Row(Modifier.align(Alignment.BottomEnd), horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("Pruebas:", style = MaterialTheme.typography.labelSmall, color = Pal.Mute)
-            GameButton("Reto ronda 10", vm::devDaily10, small = true); GameButton("+200 gemas", vm::devGems, small = true)
-            GameButton("Abrir niveles", vm::devUnlock, small = true); GameButton("Reiniciar", vm::devReset, small = true)
         }
     }
 }
@@ -398,7 +393,7 @@ private fun DailyLose(vm: GameViewModel, s: SaveView) = GamePanel {
         if (r.gemsRun > 0) Row(verticalAlignment = Alignment.CenterVertically) { Text("Ganaste ", color = Pal.Text, style = MaterialTheme.typography.labelLarge); GemIcon(); Text(" ${r.gemsRun}", color = Pal.Text, style = MaterialTheme.typography.labelLarge) }
         Spacer(Modifier.height(10.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            if (r.test) GameButton("Intentar otra vez", vm::devDaily10, gold = true) else if (s.triesLeft > 0) GameButton("Intentar otra vez", vm::playDaily, gold = true)
+            if (s.triesLeft > 0) GameButton("Intentar otra vez", vm::playDaily, gold = true)
             GameButton("Volver al inicio", vm::quit)
         }
     }

@@ -218,13 +218,5 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         return true
     }
 
-    // ---------- atajos de prueba (solo prototipo) ----------
-    fun devDaily10() { engine.newDaily(10, test = true); go(Screen.CURSE) }
-    fun devGems() { engine.save.gems += 200; persist() }
-    fun devUnlock() { engine.save.camp = 12; persist() }
-    fun devReset() {
-        engine.save.apply { used = 0; won = false; threat = 0; gems = 0; arm.clear(); camp = 1; stars.clear(); tutorial = false }
-        persist()
-    }
 
 }
