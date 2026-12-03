@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Ícono provisional: Michi, el hermanito de Dinex. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <path android:fillColor="#12201A" android:pathData="M54,2 A52,52 0 1,1 53.9,2 Z"/>
+    <path android:fillColor="#E8802C" android:strokeColor="#2A1A10" android:strokeWidth="2.5" android:pathData="M22,50 L22,16 L46,34 Z"/>
+    <path android:fillColor="#E8802C" android:strokeColor="#2A1A10" android:strokeWidth="2.5" android:pathData="M86,50 L86,16 L62,34 Z"/>
+    <path android:fillColor="#F0923A" android:strokeColor="#2A1A10" android:strokeWidth="2.5" android:pathData="M16,62 A38,32 0 1,0 92,62 A38,32 0 1,0 16,62 Z"/>
+    <path android:fillColor="#D8343F" android:strokeColor="#2A1A10" android:strokeWidth="2.5" android:pathData="M30,44 Q32,18 54,16 Q76,18 78,44 Z"/>
+    <path android:fillColor="#F4EFE6" android:pathData="M29,38 L79,38 L79,45 L29,45 Z"/>
+    <path android:fillColor="#F4EFE6" android:strokeColor="#2A1A10" android:strokeWidth="2" android:pathData="M48,13 A6,6 0 1,0 60,13 A6,6 0 1,0 48,13 Z"/>
+    <path android:fillColor="#FFFFFF" android:strokeColor="#2A1A10" android:strokeWidth="2" android:pathData="M32,64 A8,9 0 1,0 48,64 A8,9 0 1,0 32,64 Z"/>
+    <path android:fillColor="#FFFFFF" android:strokeColor="#2A1A10" android:strokeWidth="2" android:pathData="M60,64 A8,9 0 1,0 76,64 A8,9 0 1,0 60,64 Z"/>
+    <path android:fillColor="#2A1A10" android:pathData="M36,66 A5,5 0 1,0 46,66 A5,5 0 1,0 36,66 Z"/>
+    <path android:fillColor="#2A1A10" android:pathData="M62,66 A5,5 0 1,0 72,66 A5,5 0 1,0 62,66 Z"/>
+    <path android:fillColor="#FF7A8A" android:pathData="M50,76 L58,76 L54,81 Z"/>
+</vector>
