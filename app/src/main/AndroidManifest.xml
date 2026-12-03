@@ -2,7 +2,7 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <application
         android:label="Batalla Quincena"
-        android:icon="@drawable/ic_gato"
+        android:icon="@drawable/icono_app"
         android:theme="@style/Theme.Batalla"
         android:allowBackup="false">
         <activity
