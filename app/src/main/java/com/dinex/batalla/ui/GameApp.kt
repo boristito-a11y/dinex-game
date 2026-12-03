@@ -6,8 +6,19 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.foundation.Canvas
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.graphics.FilterQuality
+import kotlin.math.roundToInt
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.graphics.drawscope.withTransform
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.res.imageResource
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.graphics.compositeOver
 import com.dinex.batalla.R
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -103,25 +114,46 @@ private fun TopBar(vm: GameViewModel) {
         Modifier.fillMaxWidth().height(40.dp).background(Brush.verticalGradient(listOf(Pal.Panel2, Pal.Panel))).padding(horizontal = 10.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        HpBar(R.drawable.emb_castillo, h.baseFrac, Pal.Green, Modifier.weight(1f), false)
+        HpBar(CASTILLO_BAR, h.baseFrac, Modifier.weight(1f), false)
         Text(h.title, style = MaterialTheme.typography.titleSmall, color = Pal.Gold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.width(230.dp))
         Icon(R.drawable.ic_x2, 34.dp, Modifier.alpha(if (h.speed == 2) 1f else .55f).clickable(onClick = vm::toggleSpeed))
         Icon(R.drawable.ic_pausa, 34.dp, Modifier.clickable(onClick = vm::pause))
-        HpBar(if (h.boss) R.drawable.emb_jefe else R.drawable.emb_torre, h.towerFrac, if (h.boss) Color(0xFFA040E0) else Pal.Red, Modifier.weight(1f), true)
+        HpBar(if (h.boss) JEFE_BAR else TORRE_BAR, h.towerFrac, Modifier.weight(1f), true)
     }
 }
 
 @Composable
-private fun HpBar(emblem: Int, frac: Float, color: Color, modifier: Modifier, reverse: Boolean) = Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-    val bar: @Composable () -> Unit = {
-        Box(Modifier.weight(1f).height(16.dp).background(Color(0xFF2A1A10), RoundedCornerShape(8.dp)).border(2.dp, Pal.Gold, RoundedCornerShape(8.dp)).padding(3.dp)) {
-            Box(Modifier.fillMaxHeight().fillMaxWidth(frac).align(if (reverse) Alignment.CenterEnd else Alignment.CenterStart)
-                .background(Brush.verticalGradient(listOf(Color.White.copy(alpha = .45f).compositeOver(color), color)), RoundedCornerShape(5.dp)))
+private fun HpBar(bar: LifeBar, frac: Float, modifier: Modifier, mirror: Boolean) {
+    val img = ImageBitmap.imageResource(bar.id)
+    val f by animateFloatAsState(frac, tween(250), label = "vida")
+    Canvas(modifier.height(40.dp)) {
+        val k = size.height / img.height
+        // 3 tramos: el emblema y la punta no se deforman; solo se estira el medio de la barra
+        val a = bar.x0; val b = img.width - 60
+        val left = a * k; val right = (img.width - b) * k; val mid = size.width - left - right
+        fun sx(x: Int) = when { x <= a -> x * k; x >= b -> size.width - (img.width - x) * k; else -> left + (x - a).toFloat() / (b - a) * mid }
+        fun piece(s0: Int, s1: Int) = drawImage(img, IntOffset(s0, 0), IntSize(s1 - s0, img.height),
+            IntOffset(sx(s0).roundToInt(), 0), IntSize((sx(s1) - sx(s0)).roundToInt(), size.height.roundToInt()), filterQuality = FilterQuality.Medium)
+        withTransform({ if (mirror) scale(-1f, 1f) }) {
+            piece(0, a); piece(a, b); piece(b, img.width)
+            // el hueco de la ilustración se vacía y se llena según la vida
+            val x0 = sx(bar.x0); val x1 = sx(bar.x1); val y0 = bar.y0 * k; val y1 = bar.y1 * k; val r = CornerRadius(6 * k)
+            drawRoundRect(Color(0xFF3C2816), Offset(x0, y0), Size(x1 - x0, y1 - y0), r)
+            val w = (x1 - x0) * f
+            if (w > 1) {
+                drawRoundRect(Brush.verticalGradient(bar.colors, y0, y1), Offset(x0, y0), Size(w, y1 - y0), r)
+                drawRoundRect(Color.White.copy(alpha = .3f), Offset(x0 + 4 * k, y0 + 3 * k), Size((w - 8 * k).coerceAtLeast(0f), (y1 - y0) * .22f), r)
+            }
         }
     }
-    val text: @Composable () -> Unit = { Icon(emblem, 34.dp) }
-    if (reverse) { bar(); text() } else { text(); bar() }
 }
+
+/** Ilustración de una barra de vida y su hueco de relleno (en píxeles de la imagen). */
+private class LifeBar(val id: Int, val x0: Int, val x1: Int, val y0: Int, val y1: Int, val colors: List<Color>)
+
+private val CASTILLO_BAR = LifeBar(R.drawable.vida_castillo, 113, 428, 37, 88, listOf(Color(0xFF8BEA5E), Color(0xFF2DB51A), Color(0xFF1C8A10)))
+private val TORRE_BAR = LifeBar(R.drawable.vida_torre, 115, 437, 37, 88, listOf(Color(0xFFFF8A70), Color(0xFFE52220), Color(0xFFA81212)))
+private val JEFE_BAR = LifeBar(R.drawable.vida_jefe, 113, 442, 33, 84, listOf(Color(0xFFE79BFF), Color(0xFFA318D6), Color(0xFF6E0E9E)))
 
 @Composable
 private fun BoxScope.BattleOverlay(vm: GameViewModel) {
