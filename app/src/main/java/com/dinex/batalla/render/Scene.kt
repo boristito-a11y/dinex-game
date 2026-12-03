@@ -284,7 +284,6 @@ fun DrawScope.drawScene(engine: Engine, cam: Camera, bg: Backdrop, t: Float, d: 
         castle(r != null && r.baseFlash > 0, shake, (engine.save.armLevel(com.dinex.batalla.game.CASTILLO) + 1) / 2)
         tower(t, r != null && r.towerFlash > 0, r?.boss?.dead == false, if (r != null && r.towerMax > 0) r.towerHp / r.towerMax else 1f)
         if (r == null) return@at
-        if (r.phase == Phase.BATTLE && !r.demo) dashedV(r.anchor + 14, GY0 - 10, GY1 + 8, if (r.order == Order.ADVANCE) hex(0x80E2B23A) else hex(0x7363D896))
         for (f in r.fx) if (f.kind == FxKind.CORPSE) fx(f, false)
         val frozen = r.freezeT > 0
         for (u in r.units.sortedWith(compareBy({ it.y }, { it.x }))) if (!u.dead && u.x > cam.x - 80 && u.x < cam.x + cam.viewW + 80) fighter(u, frozen)
