@@ -116,20 +116,17 @@ private fun DrawScope.mineRock(x: Float, y: Float) {
         shape(poly(x + dx - r, y + dy, x + dx, y + dy - r, x + dx + r, y + dy, x + dx, y + dy + r * .8f), hex(0xFFF2C84B), 1f, GOLD_D)
 }
 
-private fun DrawScope.farLayer(t: Theme, fw: Float) {
-    val x0 = -40f; val x1 = fw + 40
-    drawRect(Brush.verticalGradient(0f to t.sky[0], .5f to t.sky[1], .85f to t.sky[2], 1f to t.sky[3], startY = -140f, endY = HORIZON + 4), Offset(x0, -300f), Size(x1 - x0, HORIZON + 500))
-    val sx = fw * .62f; val sy = HORIZON - 34
-    drawCircle(Brush.radialGradient(0f to t.sun, .25f to t.sun.copy(alpha = .45f), 1f to Color.Transparent, center = Offset(sx, sy), radius = 90f), 90f, Offset(sx, sy))
-    ridge(x0, x1, HORIZON + 2, 170f, 58f, 44f, 4, t.r1, t.snow)
-    ridge(x0 + 70, x1, HORIZON + 2, 120f, 34f, 26f, 7, t.r2)
-    drawRect(t.haze, Offset(x0, HORIZON - 26), Size(x1 - x0, 30f))
+private fun DrawScope.farLayer(t: Theme, fw: Float, era: Int) {
+    val img = Sprites.backs.getOrNull(era)
+    if (img == null) { drawRect(t.sky[1], Offset(-40f, -300f), Size(fw + 80, HORIZON + 300)); return }
+    // la ilustración de la era, sin su franja de tierra (el camino lo dibuja la capa cercana)
+    val srcH = (img.height * .74f).toInt(); val w = fw + 80; val h = w * srcH / img.width
+    drawRect(t.sky[0], Offset(-40f, -300f), Size(w, 300f + HORIZON + 6 - h))
+    drawImage(img, IntOffset.Zero, IntSize(img.width, srcH), IntOffset(-40, (HORIZON + 6 - h).toInt()), IntSize(w.toInt(), h.toInt() + 1), filterQuality = FilterQuality.Medium)
 }
 
 private fun DrawScope.nearLayer(t: Theme) {
     val x0 = -40f; val x1 = W + 40
-    ridge(x0 + 30, x1, HORIZON + 4, 90f, 12f, 12f, 5, t.r3)
-    for (i in 0 until 60) pine(x0 + ((i * 197) % (W * .62f).toInt()), HORIZON + 7 + ((i * 7) % 6), .42f + ((i * 3) % 4) * .08f, t.pf)
     drawRect(Brush.verticalGradient(0f to t.g[0], .35f to t.g[1], 1f to t.g[2], startY = HORIZON, endY = H), Offset(x0, HORIZON + 2), Size(x1 - x0, H - HORIZON + 60))
     drawRect(Brush.horizontalGradient(listOf(Color(0x00462C24), Color(0xE0462C24)), TOWER_X - 620, TOWER_X - 60), Offset(TOWER_X - 620, HORIZON + 2), Size(x1 - TOWER_X + 620, H - HORIZON + 60))
     val ry = GY0 - 12; val rh = GY1 - GY0 + 22
@@ -145,14 +142,12 @@ private fun DrawScope.nearLayer(t: Theme) {
         val x = x0 + ((i * 211) % (W * .62f).toInt()); val y = if (i % 2 == 1) HORIZON + 8 + ((i * 13) % 10) else GY1 + 18 + ((i * 7) % (H - GY1 - 18).toInt())
         line(Path().apply { moveTo(x - 3, y); lineTo(x - 4, y - 5); moveTo(x, y); lineTo(x, y - 7); moveTo(x + 3, y); lineTo(x + 4, y - 5) }, if (i % 3 == 0) hex(0xFF4E7C3E) else hex(0xFF2F5A34), 1.4f)
     }
-    for ((x, s) in listOf(BASE_X - 58 to 1.05f, BASE_X + 190 to .8f, BASE_X + 330 to .62f, BASE_X + 520 to .75f, BASE_X + 700 to .6f)) pine(x, HORIZON + 14 + s * 6, s, t.pine)
-    for ((x, s) in listOf(TOWER_X - 160 to .8f, TOWER_X - 262 to .6f, TOWER_X - 420 to .7f, TOWER_X + 40 to 1f)) deadTree(x, HORIZON + 16, s)
     for (i in 0 until 14) {
         val x = TOWER_X - 260 + i * 24 + ((i * 13) % 9); val y = if (i % 2 == 1) HORIZON + 12 + (i % 3) * 3 else GY1 + 22 + (i % 3) * 5
         shape(poly(x - 3, y, x, y - 11 - (i % 3) * 3, x + 3, y), hex(0xFF3A2A26), 1.1f)
     }
     for (i in 0 until 5) { val x = BASE_X + 60 + i * 7; val y = HORIZON + 20 + (i % 2); shape(poly(x - 3, y, x - 3, y - 13, x, y - 18, x + 3, y - 13, x + 3, y), hex(0xFF7A5A36), 1.1f) }
-    at(World.MINE_X, World.MINE_Y + 8, 1.4f) { mineRock(0f, 0f) }
+    Sprites.mine?.let { drawSprite(it, World.MINE_X + 8, World.MINE_Y + 16, 84f) } ?: at(World.MINE_X, World.MINE_Y + 8, 1.4f) { mineRock(0f, 0f) }
 }
 
 /** Fondo guardado como imagen para no redibujarlo en cada cuadro. */
@@ -168,7 +163,7 @@ class Backdrop {
         fw = cam.viewW + (W - cam.viewW) * World.PAR
         val h = (hPx * bs / cam.sc).toInt().coerceAtLeast(1)
         val oy = cam.oy * bs / cam.sc
-        far = layer(((fw + 80) * bs).toInt(), h) { at(40 * bs, oy, bs) { farLayer(THEMES[theme], fw) } }
+        far = layer(((fw + 80) * bs).toInt(), h) { at(40 * bs, oy, bs) { farLayer(THEMES[theme], fw, theme) } }
         near = layer(((W + 80) * bs).toInt(), h) { at(40 * bs, oy, bs) { nearLayer(THEMES[theme]) } }
     }
     private fun layer(w: Int, h: Int, block: DrawScope.() -> Unit): ImageBitmap {
@@ -186,49 +181,15 @@ private fun DrawScope.flame(x: Float, y: Float, t: Float) {
     drawCircle(hex(0xFFFFE58A), 1.8f, Offset(x, y - 2))
 }
 
-private fun DrawScope.castle(t: Float, flash: Boolean, shake: Float) = at(BASE_X - 6 + shake, GROUND) {
-    drawPath(oval(4f, 2f, 74f, 12f), hex(0x52080E0B))
-    for (x in floatArrayOf(-58f, 52f)) {
-        shape(rrect(x, -96f, 22f, 98f, 2f), vgrad(-96f, 2f, hex(0xFFD3D9D2), hex(0xFF858F87)), 2f)
-        for (i in 0 until 3) shape(rrect(x - 2 + i * 9, -104f, 7f, 9f, 1f), hex(0xFFC6CDC6), 1.6f)
-        shape(poly(x - 3, -104f, x + 11, -128f, x + 25, -104f), vgrad(-128f, -104f, hex(0xFF2F8A5C), hex(0xFF14523A)), 1.8f)
-    }
-    drawRect(hex(0xFF5E4023), Offset(-49f, -152f), Size(3f, 26f))
-    val wv = sin(t * .004f) * 2
-    shape(poly(-46f, -150f, -20f, -148 + wv, -20f, -128 + wv, -46f, -132f), GOLD, 1.5f); coin(-33f, -140 + wv * .5f, 4.5f)
-    shape(poly(-40f, 2f, -38f, -82f, 52f, -82f, 54f, 2f), vgrad(-82f, 2f, hex(0xFFC6CDC6), hex(0xFF7E8880)), 2.2f)
-    val bricks = Path()
-    for (r in 0 until 5) { val y = -70f + r * 14; bricks.moveTo(-39f, y); bricks.lineTo(53f, y); for (k in 0 until 6) { val x = -32f + k * 16 + (r % 2) * 8; bricks.moveTo(x, y); bricks.lineTo(x, y + 14) } }
-    line(bricks, hex(0x2E000000), 1.1f)
-    for (i in 0 until 5) shape(rrect(-40f + i * 19, -92f, 12f, 11f, 1f), hex(0xFFC6CDC6), 1.8f)
-    shape(rrect(-42f, -84f, 98f, 6f, 2f), GOLD, 1.5f, hex(0xFF5E4023))
-    shape(rrect4(-8f, -48f, 32f, 50f, 16f, 16f, 0f, 0f), vgrad(-48f, 2f, hex(0xFFFFE27A), hex(0xFFB8861F)), 2.2f)
-    line(Path().apply { for (x in floatArrayOf(0f, 8f, 16f)) { moveTo(x, -40 + abs(x - 8) * .4f); lineTo(x, 2f) } }, hex(0xFF8A5A00), 1.4f)
-    coin(8f, -28f, 6f)
-    flame(-24f, -56f, t); flame(38f, -56f, t + 40)
-    if (flash) drawRect(hex(0x66FF5A64), Offset(-60f, -128f), Size(136f, 130f))
+private fun DrawScope.castle(flash: Boolean, shake: Float, level: Int) {
+    val img = Sprites.castles[level.coerceIn(0, 2)]
+    drawSprite(img, BASE_X - 4 + shake, GROUND + 6, 150f + level * 12, tint = if (flash) Color(0x66FF5A64) else null)
 }
 
-private fun DrawScope.tower(t: Float, flash: Boolean, shielded: Boolean) = at(TOWER_X + 6, GROUND) {
-    drawPath(oval(-2f, 2f, 62f, 12f), hex(0x5C080E0B))
-    for ((x, h) in listOf(-50f to 14f, -41f to 20f, 40f to 18f, 49f to 12f)) shape(poly(x - 5, 2f, x, -h, x + 5, 2f), hex(0xFF2A1A1C), 1.3f)
-    shape(poly(-38f, 2f, -28f, -116f, 28f, -116f, 38f, 2f), vgrad(-116f, 2f, if (flash) hex(0xFFA8707A) else hex(0xFF5E3640), if (flash) hex(0xFF70404A) else hex(0xFF23121A)), 2.4f)
-    val bricks = Path()
-    for (r in 0 until 8) { val y = -104f + r * 14; bricks.moveTo(-29 - r * 1.1f, y); bricks.lineTo(29 + r * 1.1f, y); for (k in 0 until 4) { val x = -22f + k * 15 + (r % 2) * 7; bricks.moveTo(x, y); bricks.lineTo(x, y + 14) } }
-    line(bricks, hex(0x47000000), 1.1f)
-    shape(poly(-38f, -116f, -42f, -132f, 42f, -132f, 38f, -116f), if (flash) hex(0xFFA8707A) else hex(0xFF4A2832), 2.2f)
-    for (i in 0 until 5) { val x = -42f + i * 19; shape(poly(x, -132f, x + 4, -146f, x + 8, -132f), hex(0xFF2A161C), 1.6f) }
-    seg(-10f, -138f, -46f, -134f, 2f, hex(0xFF6B4A2E))
-    line(Path().apply { arc(-30f, -136f, 11f, PI.toFloat() * .55f, PI.toFloat() * 1.45f) }, hex(0xFF8E978F), 1.6f)
-    val gl = .75f + .25f * sin(t * .006f)
-    drawCircle(Color(1f, .43f, .24f, .28f * gl), 22f, Offset(0f, -84f))
-    shape(circle(0f, -84f, 10f), Color(1f, (120 + 60 * gl) / 255f, .27f), 2f)
-    drawPath(oval(0f, -84f, 3f, 9f), hex(0xFF23121A))
-    for (x in floatArrayOf(-17f, 17f)) shape(rrect4(x - 3, -58f, 6f, 13f, 3f, 3f, 0f, 0f), hex(0xFFFF8A4A), 1.4f)
-    shape(rrect4(-15f, -36f, 30f, 38f, 15f, 15f, 0f, 0f), hex(0xFF0F0709), 2f)
-    line(Path().apply { for (i in -1..1) { moveTo(i * 8f, -32f); lineTo(i * 8f, 2f) }; moveTo(-14f, -18f); lineTo(14f, -18f) }, hex(0xFF4A3A3A), 1.6f)
-    shape(poly(-60f, -100f, -38f, -100f, -38f, -58f, -49f, -66f, -60f, -58f), hex(0xFFA82835), 1.8f); label("%", -49f, -83f, 15f, hex(0xFFFFE4E6))
-    if (shielded) {
+private fun DrawScope.tower(t: Float, flash: Boolean, shielded: Boolean, frac: Float) {
+    val i = if (frac > .66f) 0 else if (frac > .33f) 1 else 2
+    drawSprite(Sprites.towers[i], TOWER_X + 6, GROUND + 6, if (i == 2) 150f else 122f, tint = if (flash) Color(0x66FFFFFF) else null)
+    if (shielded) at(TOWER_X + 6, GROUND) {
         drawPath(oval(0f, -70f, 64f, 86f), hex(0x229684DC))
         drawPath(oval(0f, -70f, 64f, 86f), hex(0xE6AA96F0), style = Stroke(3f, pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(10f, 7f), t * .03f)))
     }
@@ -266,7 +227,7 @@ private fun DrawScope.fx(f: Fx, frozen: Boolean) {
             alpha(min(1f, k * 1.6f)) {
                 at(u.x, u.y, u.face * s, s, -min(1f, q * 2.4f) * 1.45f) {
                     Text.mirror = u.face < 0
-                    if (u.type == "hormiga") ant(u.d.r, u.age, false) else SPECS[u.type]?.let { rig(it, Pose(walk = 0f, hurt = 1f)) }
+                    if (!spriteBody(u.type, Pose(walk = 0f, hurt = 1f), u.player)) { if (u.type == "hormiga") ant(u.d.r, u.age, false) else SPECS[u.type]?.let { rig(it, Pose(walk = 0f, hurt = 1f)) } }
                     Text.mirror = false
                 }
             }
@@ -316,13 +277,12 @@ fun DrawScope.drawScene(engine: Engine, cam: Camera, bg: Backdrop, t: Float, d: 
     val k = cam.sc / bg.bs
     bg.far?.let { drawImage(it, srcOffset = IntOffset.Zero, srcSize = IntSize(it.width, it.height), dstOffset = IntOffset(((-cam.x * World.PAR - 40) * cam.sc).toInt(), 0),
         dstSize = IntSize((it.width * k).toInt(), (it.height * k).toInt()), filterQuality = FilterQuality.Low) }
-    at(0f, cam.oy, cam.sc) { clouds(t, cam) }
     bg.near?.let { drawImage(it, srcOffset = IntOffset.Zero, srcSize = IntSize(it.width, it.height), dstOffset = IntOffset(((-cam.x - 40) * cam.sc).toInt(), 0),
         dstSize = IntSize((it.width * k).toInt(), (it.height * k).toInt()), filterQuality = FilterQuality.Low) }
     at(-cam.x * cam.sc, cam.oy, cam.sc) {
         val shake = if (r != null && r.baseFlash > 0) (sin(t) * 2) else 0f
-        castle(t, r != null && r.baseFlash > 0, shake)
-        tower(t, r != null && r.towerFlash > 0, r?.boss?.dead == false)
+        castle(r != null && r.baseFlash > 0, shake, (engine.save.armLevel(com.dinex.batalla.game.CASTILLO) + 1) / 2)
+        tower(t, r != null && r.towerFlash > 0, r?.boss?.dead == false, if (r != null && r.towerMax > 0) r.towerHp / r.towerMax else 1f)
         if (r == null) return@at
         if (r.phase == Phase.BATTLE && !r.demo) dashedV(r.anchor + 14, GY0 - 10, GY1 + 8, if (r.order == Order.ADVANCE) hex(0x80E2B23A) else hex(0x7363D896))
         for (f in r.fx) if (f.kind == FxKind.CORPSE) fx(f, false)
