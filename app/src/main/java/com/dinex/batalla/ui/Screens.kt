@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -119,7 +120,8 @@ private fun Guide(pose: Int, title: String, say: String, buttons: @Composable ()
     Michi(Modifier.size(120.dp), pose = pose, waving = pose != 6)
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         Title(title); Spacer(Modifier.height(6.dp)); Speech(say); Spacer(Modifier.height(12.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) { buttons() }
+        // si los botones no entran en una línea, bajan a la siguiente en vez de aplastarse
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally), verticalArrangement = Arrangement.spacedBy(8.dp)) { buttons() }
     }
 }
 
@@ -441,7 +443,7 @@ private fun LevelWin(vm: GameViewModel) = GamePanel {
                 }
             }
             Spacer(Modifier.height(8.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (l < 12) GameButton("Siguiente nivel", { vm.playLevel(l + 1) }, gold = true)
                 GameButton("Armería", vm::armory); GameButton("Mapa", vm::quit)
             }
