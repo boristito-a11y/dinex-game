@@ -5,7 +5,6 @@ build/
 *.apk
 *.aab
 *.idsig
-prototipo-web/index.html
 captures/
 # Configuración local y llaves (no se suben)
 local.properties
@@ -18,4 +17,3 @@ Thumbs.db
 .idea/
 .vscode/
 *.iml
-index.html
