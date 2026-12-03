@@ -2,6 +2,10 @@
 
 **Defiende tu sueldo de los gastos hormiga… y gana Dinex Plus.**
 
+[![Ver el tráiler en YouTube](https://img.youtube.com/vi/vOh2YrW-vGQ/maxresdefault.jpg)](https://youtu.be/vOh2YrW-vGQ)
+
+▶ **Tráiler:** https://youtu.be/vOh2YrW-vGQ
+
 Videojuego de estrategia en carriles para Android, extensión de **DINEX** (app de finanzas personales). Michi, el hermanito gato de Dinex, te guía en 12 niveles: entrenas mineros para juntar oro, armas un ejército y derribas la Torre de los gastos (Hormigas, Suscripciones, Antojos, Ofertas, Cuotas… y el Rey Fin de Mes). Cada enemigo representa un mal hábito financiero real. Al vencer a los jefes, el jugador gana días de **Dinex Plus** (S/5 al mes) como recompensa.
 
 ## Funcionalidades
