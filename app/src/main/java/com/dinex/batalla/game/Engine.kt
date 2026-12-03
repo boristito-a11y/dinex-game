@@ -422,7 +422,7 @@ class Engine(val save: SaveData) {
             // al avanzar acompaña al grueso del ejército, un poco atrás
             val army = p.filter { it !== u && it.type != MINERO && !it.d.healer }
             val tx = if (order == Order.ADVANCE && army.isNotEmpty()) min(goal, army.sumOf { it.x.toDouble() }.toFloat() / army.size - 30) else goal
-            moveP(u, tx, d.speed, dt); if (order == Order.DEFEND) u.face = 1
+            moveP(u, tx, d.speed, dt)
             return
         }
         // al replegarse solo pelea con quien ya lo alcanzó; si no, todos buscan pelea, no solo la primera fila
@@ -445,9 +445,8 @@ class Engine(val save: SaveData) {
             }
             return
         }
-        // sin enemigos cerca cada uno vuelve a su fila; en defensa retrocede mirando al enemigo
+        // sin enemigos cerca cada uno vuelve a su fila, mirando hacia donde camina
         moveP(u, march(u, goal, p), d.speed, dt)
-        if (order == Order.DEFEND) u.face = 1
     }
 
     /** Al avanzar nadie pasa al que protege: cada fila marcha detrás del de rol más adelantado de su carril. */
