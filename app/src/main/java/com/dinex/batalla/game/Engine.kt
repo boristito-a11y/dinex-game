@@ -171,10 +171,11 @@ class Engine(val save: SaveData) {
             var ms = 0; while (ms in used) ms++
             return mk(true, type, BASE_X + 30, 2).also { it.ms = ms % World.SPOTS.size }
         }
+        // va al carril con menos tropas de su mismo rol, para que las filas se llenen parejas
+        val cls = TROOPS.getValue(type).cls
         val cnt = IntArray(LANES)
-        for (u in g.units) if (u.player && !u.dead && u.type != MINERO) cnt[u.lane]++
-        var lane = 2; var best = 99
-        for (l in intArrayOf(2, 1, 3, 0, 4)) if (cnt[l] < best) { best = cnt[l]; lane = l }
+        for (u in g.units) if (u.player && !u.dead && u.type != MINERO && u.d.cls == cls) cnt[u.lane]++
+        val lane = LANE_PREF.minBy { cnt[it] }
         return mk(true, type, BASE_X + 34, lane)
     }
 
@@ -241,6 +242,8 @@ class Engine(val save: SaveData) {
     // ---------- combate en carriles ----------
     private fun gapOf(a: Fighter, b: Fighter) = a.d.r + b.d.r + 14
     private val DEFEND_X = BASE_X + 310
+    private val ROW = 34f // distancia entre filas
+    private val LANE_PREF = intArrayOf(2, 1, 3, 0, 4) // primero el carril del medio
 
     private fun fxText(x: Float, y: Float, text: String, color: Long) { g.fx += Fx(FxKind.TEXT, x, y, .9f, text = text, color = color) }
 
@@ -302,16 +305,25 @@ class Engine(val save: SaveData) {
     }
 
     /**
-     * Formación: en cada carril van adelante los que protegen (escudero, gigante), luego los de cuerpo a cuerpo,
-     * luego los arqueros y al final los sanadores. Dentro de cada rol, el que llegó primero va adelante.
+     * Formación en filas comunes a todo el ejército: primero las filas de los que protegen (escudero, gigante),
+     * detrás las de cuerpo a cuerpo, luego arqueros y al final sanadores. Así un arquero nunca queda delante
+     * de un espadachín aunque esté solo en su carril. Si muere alguien, el último de su rol se pasa al carril
+     * que quedó corto y los de atrás avanzan a ocupar el hueco.
      */
     private fun formation(p: List<Fighter>) {
-        val lanes = List(LANES) { mutableListOf<Fighter>() }
-        for (u in p) if (u.type != MINERO && !u.dead) lanes[u.lane] += u
-        for (a in lanes) {
-            a.sortWith(compareBy({ it.d.cls }, { it.id }))
-            var off = 0f
-            for (i in a.indices) { if (i > 0) off += gapOf(a[i - 1], a[i]); a[i].slotOff = off }
+        val army = p.filter { it.type != MINERO && !it.dead }
+        var row = 0
+        for (cls in army.map { it.d.cls }.distinct().sorted()) {
+            val grp = army.filter { it.d.cls == cls }
+            while (true) { // equilibra los carriles de este rol
+                val cnt = IntArray(LANES); grp.forEach { cnt[it.lane]++ }
+                val hi = LANE_PREF.maxBy { cnt[it] }; val lo = LANE_PREF.minBy { cnt[it] }
+                if (cnt[hi] - cnt[lo] < 2) break
+                grp.filter { it.lane == hi }.maxBy { it.id }.lane = lo
+            }
+            val idx = IntArray(LANES)
+            for (u in grp.sortedBy { it.id }) u.slotOff = (row + idx[u.lane]++) * ROW
+            row += idx.max()
         }
     }
 
@@ -449,10 +461,10 @@ class Engine(val save: SaveData) {
         moveP(u, march(u, goal, p), d.speed, dt)
     }
 
-    /** Al avanzar nadie pasa al que protege: cada fila marcha detrás del de rol más adelantado de su carril. */
+    /** Al avanzar nadie pasa al que protege: cada fila marcha detrás del más adelantado de los roles de adelante. */
     private fun march(u: Fighter, goal: Float, p: List<Fighter>): Float {
         if (g.order != Order.ADVANCE || u.d.cls == 0) return goal
-        val lead = p.filter { !it.dead && it.lane == u.lane && it.type != MINERO && it.d.cls < u.d.cls }.maxByOrNull { it.x } ?: return goal
+        val lead = p.filter { !it.dead && it.type != MINERO && it.d.cls < u.d.cls }.maxByOrNull { it.x } ?: return goal
         if (lead.x > TOWER_X - 140) return goal // ya en la torre: todos atacan
         return min(goal, lead.x - (u.slotOff - lead.slotOff).coerceAtLeast(gapOf(lead, u)))
     }
