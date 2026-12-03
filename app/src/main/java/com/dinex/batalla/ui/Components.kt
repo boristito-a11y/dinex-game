@@ -7,6 +7,11 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
+import com.dinex.batalla.R
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -121,66 +126,17 @@ fun Speech(text: String, modifier: Modifier = Modifier) = Text(
 )
 
 // ---------- Michi, el hermanito de Dinex ----------
-private val MICHI_INK = Color(0xFF2A1A10)
-private fun svg(d: String): Path = PathParser().parsePathString(d).toPath()
-private val TAIL = svg("M140 196C186 192 192 146 168 132")
-private val SCARF = svg("M56 130Q100 150 144 130L146 146Q100 166 54 146Z")
-private val SCARF_END = svg("M118 148L132 182L112 178Z")
-private val EAR_L = svg("M52 66L44 18L86 44Z"); private val EAR_R = svg("M148 66L156 18L114 44Z")
-private val EAR_IN_L = svg("M56 56L52 30L74 46Z"); private val EAR_IN_R = svg("M144 56L148 30L126 46Z")
-private val HAT = svg("M64 64Q66 20 100 18Q134 20 136 64Z")
-private val FLAP_L = svg("M52 62L66 64L56 100Z"); private val FLAP_R = svg("M148 62L134 64L144 100Z")
-private val STRIPES = svg("M92 72L95 80M100 70L100 80M108 72L105 80")
-private val NOSE = svg("M95 113L105 113L100 119Z")
-private val MOUTH = svg("M100 119Q94 127 88 122M100 119Q106 127 112 122")
-private val WHISKERS = svg("M70 118L40 112M70 123L42 126M130 118L160 112M130 123L158 126")
-private val ARM = svg("M134 160Q158 148 160 122")
+private val MICHI = listOf(R.drawable.michi_1, R.drawable.michi_2, R.drawable.michi_3, R.drawable.michi_4, R.drawable.michi_5, R.drawable.michi_6)
 
-private fun DrawScope.michiBody(wave: Float) {
-    val fur = vgrad(40f, 210f, Color(0xFFFFB766), Color(0xFFE8802C))
-    val hat = vgrad(18f, 104f, Color(0xFFEA4752), Color(0xFFB02532))
-    line(TAIL, MICHI_INK, 20f); line(TAIL, Color(0xFFF0923A), 12f)
-    shape(oval(100f, 172f, 48f, 42f), fur, 4f, MICHI_INK)
-    drawPath(oval(100f, 182f, 26f, 24f), Color(0xFFFFE8CC))
-    for (x in floatArrayOf(78f, 122f)) shape(oval(x, 210f, 17f, 9f), Color(0xFFFFE8CC), 4f, MICHI_INK)
-    shape(SCARF, Color(0xFF17A79B), 4f, MICHI_INK); shape(SCARF_END, Color(0xFF17A79B), 4f, MICHI_INK)
-    shape(EAR_L, fur, 4f, MICHI_INK); shape(EAR_R, fur, 4f, MICHI_INK)
-    drawPath(EAR_IN_L, Color(0xFFFF9FB0)); drawPath(EAR_IN_R, Color(0xFFFF9FB0))
-    shape(oval(100f, 94f, 60f, 50f), fur, 4f, MICHI_INK)
-    shape(HAT, hat, 4f, MICHI_INK)
-    shape(com.dinex.batalla.render.rrect(62f, 52f, 76f, 14f, 3f), Color(0xFFF4EFE6), 4f, MICHI_INK)
-    for (x in intArrayOf(68, 82, 96, 110, 124)) drawRect(Color(0xFF1F7A4F), Offset(x.toFloat(), 56f), androidx.compose.ui.geometry.Size(6f, 6f))
-    shape(FLAP_L, hat, 4f, MICHI_INK); shape(FLAP_R, hat, 4f, MICHI_INK)
-    for (x in floatArrayOf(56f, 144f)) shape(circle(x, 106f, 6f), Color(0xFFF4EFE6), 4f, MICHI_INK)
-    shape(circle(100f, 16f, 12f), Color(0xFFF4EFE6), 4f, MICHI_INK)
-    line(STRIPES, Color(0xFFC8641E), 3f)
-    for (x in floatArrayOf(80f, 120f)) {
-        shape(oval(x, 98f, 13f, 15f), Color.White, 4f, MICHI_INK)
-        drawCircle(MICHI_INK, 8f, Offset(x + 3, 101f)); drawCircle(Color.White, 3f, Offset(x + 6, 96f))
-    }
-    for (x in floatArrayOf(66f, 134f)) drawPath(oval(x, 116f, 8f, 5f), Color(0x99FF8FA0))
-    shape(NOSE, Color(0xFFFF7A8A), 4f, MICHI_INK)
-    line(MOUTH, MICHI_INK, 3f); line(WHISKERS, MICHI_INK, 2.5f)
-    at(138f, 156f, rotRad = wave) {
-        at(-138f, -156f) {
-            line(ARM, MICHI_INK, 22f); line(ARM, Color(0xFFF0923A), 14f)
-            shape(circle(160f, 118f, 13f), Color(0xFFFFE8CC), 4f, MICHI_INK)
-        }
-    }
-}
-
-/** Michi saludando con la pata. */
+/** Michi. pose: 1 saluda, 2 feliz, 3 señala, 4 sorprendido, 5 celebra con moneda, 6 triste. */
 @Composable
-fun Michi(modifier: Modifier, waving: Boolean = true) {
-    val wave = if (waving) {
-        val t = rememberInfiniteTransition(label = "michi")
-        t.animateFloat(0f, -.28f, infiniteRepeatable(tween(650, easing = LinearEasing), RepeatMode.Reverse), label = "pata").value
-    } else 0f
-    Canvas(modifier) {
-        val k = minOf(size.width / 200f, size.height / 220f)
-        at((size.width - 200 * k) / 2, (size.height - 220 * k) / 2, k) { michiBody(wave) }
-    }
+fun Michi(modifier: Modifier, pose: Int = 1, waving: Boolean = true) {
+    val rot = if (waving) rememberInfiniteTransition(label = "michi").animateFloat(-4f, 4f, infiniteRepeatable(tween(900), RepeatMode.Reverse), label = "vaivén").value else 0f
+    Image(painterResource(MICHI[(pose - 1).coerceIn(0, 5)]), "Michi", modifier.graphicsLayer { rotationZ = rot; transformOrigin = TransformOrigin(.5f, 1f) }, contentScale = ContentScale.Fit)
 }
+
+@Composable
+fun GameLogo(modifier: Modifier) = Image(painterResource(R.drawable.logo), "Batalla de la Quincena", modifier, contentScale = ContentScale.Fit)
 
 @Composable fun Dot(color: Color, size: Dp = 13.dp) = Box(Modifier.size(size).background(color, CircleShape))
 @Composable fun HSpace(w: Dp) = Spacer(Modifier.width(w))

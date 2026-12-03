@@ -186,7 +186,7 @@ private fun BannerView(vm: GameViewModel, modifier: Modifier) {
     AnimatedVisibility(shown != null, modifier, enter = fadeIn() + slideInVertically { -it }, exit = fadeOut()) {
         Row(Modifier.background(Color(0xE60B1410), RoundedCornerShape(8.dp)).border(1.5.dp, Pal.GoldDark, RoundedCornerShape(8.dp)).padding(end = 14.dp, top = 4.dp, bottom = 4.dp, start = 4.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Michi(Modifier.size(34.dp), waving = false)
+            Michi(Modifier.size(34.dp), pose = 3, waving = false)
             Text(shown?.text ?: "", style = MaterialTheme.typography.labelLarge, color = Pal.Text)
         }
     }

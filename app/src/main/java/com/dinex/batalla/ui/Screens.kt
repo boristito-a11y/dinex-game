@@ -120,18 +120,7 @@ private fun Page(vm: GameViewModel, title: String, gems: Int, content: @Composab
 }
 
 @Composable
-private fun Logo(center: Boolean = false) {
-    Column(horizontalAlignment = if (center) Alignment.CenterHorizontally else Alignment.Start) {
-        Box {
-            val style = MaterialTheme.typography.displaySmall.copy(fontSize = 58.sp, letterSpacing = (-1).sp)
-            Text("Batalla", style = style, color = Pal.Brown, modifier = Modifier.offset(y = 5.dp))
-            Text("Batalla", style = style, color = Color(0xFF2A1B00), modifier = Modifier.offset(x = 2.dp, y = 2.dp))
-            Text("Batalla", style = style, color = Color(0xFFFFD75A))
-        }
-        Text("de la Quincena", style = MaterialTheme.typography.titleMedium, color = Color.White,
-            modifier = Modifier.background(Brush.verticalGradient(listOf(Color(0xFFD8434F), Color(0xFFA82835)))).padding(horizontal = 14.dp, vertical = 3.dp))
-    }
-}
+private fun Logo(center: Boolean = false) = GameLogo(Modifier.height(if (center) 170.dp else 130.dp))
 
 // ---------- intro animada ----------
 @Composable
@@ -146,7 +135,7 @@ private fun Intro(vm: GameViewModel) {
         Modifier.fillMaxSize().background(Brush.radialGradient(listOf(Color(0xFF24402F), Pal.Ink))).clickable(remember { MutableInteractionSource() }, null) { vm.introDone() },
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
     ) {
-        Michi(Modifier.size(140.dp).graphicsLayer { translationX = run.value * size.width * 4; rotationZ = run.value * 14 })
+        Michi(Modifier.size(140.dp).graphicsLayer { translationX = run.value * size.width * 4; rotationZ = run.value * 14 }, pose = 2, waving = false)
         Box(Modifier.graphicsLayer { alpha = drop.value; translationY = (1 - drop.value) * -120f; scaleX = 1.3f - .3f * drop.value; scaleY = scaleX }) { Logo(center = true) }
         Text("Defiende tu oro. Derrota al derroche.", style = MaterialTheme.typography.titleMedium, color = Pal.Mute, modifier = Modifier.padding(top = 10.dp).alpha(tag.value))
         Text("Toca para continuar", style = MaterialTheme.typography.labelSmall, color = Pal.Mute, modifier = Modifier.padding(top = 18.dp).alpha(tag.value * .7f))
@@ -394,7 +383,7 @@ private fun CursePick(vm: GameViewModel) {
             }
         }
         Row(Modifier.padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Michi(Modifier.size(52.dp), waving = false); Speech(r.tip, Modifier.weight(1f)); GameButton("Abandonar", vm::quit, small = true)
+            Michi(Modifier.size(52.dp), pose = 3, waving = false); Speech(r.tip, Modifier.weight(1f)); GameButton("Abandonar", vm::quit, small = true)
         }
     }
 }
@@ -403,6 +392,7 @@ private fun CursePick(vm: GameViewModel) {
 private fun DailyLose(vm: GameViewModel, s: SaveView) = GamePanel {
     val r = vm.engine.run ?: return@GamePanel
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Michi(Modifier.size(80.dp), pose = 6, waving = false)
         Title("El Castillo cayó")
         Body("Llegaste a la ronda ${r.round.toInt()} de 10. " + if (r.test) "Era una partida de prueba." else "Te quedan ${s.triesLeft} de $MAX_TRIES intentos hoy.")
         if (r.gemsRun > 0) Row(verticalAlignment = Alignment.CenterVertically) { Text("Ganaste ", color = Pal.Text, style = MaterialTheme.typography.labelLarge); GemIcon(); Text(" ${r.gemsRun}", color = Pal.Text, style = MaterialTheme.typography.labelLarge) }
@@ -418,7 +408,7 @@ private fun DailyLose(vm: GameViewModel, s: SaveView) = GamePanel {
 private fun DailyWin(vm: GameViewModel, s: SaveView) = GamePanel {
     val r = vm.engine.run ?: return@GamePanel
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Michi(Modifier.size(86.dp))
+        Michi(Modifier.size(86.dp), pose = 5)
         Title("¡Venciste al Rey Fin de Mes!")
         if (r.prize) {
             Column(Modifier.padding(vertical = 10.dp).background(Brush.linearGradient(listOf(Color(0xFF4B2D8A), Pal.Plus2)), RoundedCornerShape(10.dp)).border(2.dp, Pal.PlusLine, RoundedCornerShape(10.dp)).padding(12.dp),
@@ -437,6 +427,7 @@ private fun LevelWin(vm: GameViewModel) = GamePanel {
     val r = vm.engine.run ?: return@GamePanel
     val l = r.level
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Michi(Modifier.size(80.dp), pose = 5)
         Title(if (l == 12) "¡Derrotaste al Rey Fin de Mes!" else "¡Nivel superado!")
         Body(if (l == 12) "Completaste la campaña. Ahora ve por el Reto diario." else "${LEVELS[l - 1].name} quedó atrás.")
         Row(verticalAlignment = Alignment.CenterVertically) { Text("Ganaste ", color = Pal.Text, style = MaterialTheme.typography.labelLarge); GemIcon(); Text(" ${r.gemsWon}", color = Pal.Text, style = MaterialTheme.typography.labelLarge) }
